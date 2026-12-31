@@ -621,6 +621,112 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
                 </VStack>
               </Box>
             </SimpleGrid>
+
+            {/* Optional Verified Declarations for Browser Auto-Fill */}
+            <Box
+              className="arcade-card"
+              mt={6}
+              p={5}
+              bg="white"
+              border="1px solid" borderColor="gray.200"
+              boxShadow="xs"
+            >
+              <Text fontSize="xs" fontWeight="600" color="#111827" mb={1}>
+                Application Declarations (Used by Browser Auto-Fill)
+              </Text>
+              <Text fontSize="xs" color="#4B5563" mb={4}>
+                Only answers you explicitly save here will be used for work authorization, sponsorship, notice period, and screening questions. Blank fields are never fabricated.
+              </Text>
+              <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4}>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="gray.700" mb={1}>Authorized to Work in Target Country?</FormLabel>
+                  <Select
+                    size="sm"
+                    value={profile.work_authorization?.authorized || ''}
+                    onChange={(e) => setProfile({
+                      ...profile,
+                      work_authorization: { ...(profile.work_authorization || {}), authorized: e.target.value },
+                    })}
+                    bg="white"
+                    border="1px solid" borderColor="gray.200"
+                  >
+                    <option value="">Ask me on form</option>
+                    <option value="Yes">Yes</option>
+                    <option value="No">No</option>
+                  </Select>
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="gray.700" mb={1}>Require Visa Sponsorship?</FormLabel>
+                  <Select
+                    size="sm"
+                    value={profile.work_authorization?.sponsorship || ''}
+                    onChange={(e) => setProfile({
+                      ...profile,
+                      work_authorization: { ...(profile.work_authorization || {}), sponsorship: e.target.value },
+                    })}
+                    bg="white"
+                    border="1px solid" borderColor="gray.200"
+                  >
+                    <option value="">Ask me on form</option>
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                  </Select>
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="gray.700" mb={1}>Notice Period</FormLabel>
+                  <Input
+                    size="sm"
+                    placeholder="e.g. Immediate / 30 days"
+                    value={profile.work_authorization?.notice_period || ''}
+                    onChange={(e) => setProfile({
+                      ...profile,
+                      work_authorization: { ...(profile.work_authorization || {}), notice_period: e.target.value },
+                    })}
+                    bg="white"
+                    border="1px solid" borderColor="gray.200"
+                  />
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="gray.700" mb={1}>Relocation</FormLabel>
+                  <Input
+                    size="sm"
+                    placeholder="e.g. Open to relocate (Bengaluru / Germany)"
+                    value={profile.relocation || ''}
+                    onChange={(e) => setProfile({ ...profile, relocation: e.target.value })}
+                    bg="white"
+                    border="1px solid" borderColor="gray.200"
+                  />
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="gray.700" mb={1}>Salary Expectation (Exact)</FormLabel>
+                  <Input
+                    size="sm"
+                    placeholder="e.g. 9 LPA (leave blank to ask on form)"
+                    value={profile.salary_expectation || ''}
+                    onChange={(e) => setProfile({ ...profile, salary_expectation: e.target.value })}
+                    bg="white"
+                    border="1px solid" borderColor="gray.200"
+                  />
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="gray.700" mb={1}>Open to Shift Flexibility?</FormLabel>
+                  <Select
+                    size="sm"
+                    value={profile.work_authorization?.shift_flexibility || ''}
+                    onChange={(e) => setProfile({
+                      ...profile,
+                      work_authorization: { ...(profile.work_authorization || {}), shift_flexibility: e.target.value },
+                    })}
+                    bg="white"
+                    border="1px solid" borderColor="gray.200"
+                  >
+                    <option value="">Ask me on form</option>
+                    <option value="Yes">Yes</option>
+                    <option value="No">No</option>
+                  </Select>
+                </FormControl>
+              </SimpleGrid>
+            </Box>
           </TabPanel>
 
           {/* TAB 2: Categorized Skills Matrix */}

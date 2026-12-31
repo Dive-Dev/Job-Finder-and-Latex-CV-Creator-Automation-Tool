@@ -76,7 +76,18 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
       const res = await api.approveSnapshot(selectedJob.id, snapshot.snapshot_hash)
       if (res?.success) {
         setSnapshot(res.snapshot)
-        toast({ title: 'Snapshot Approved', description: 'Ready for manual submission.', status: 'success', duration: 2500 })
+        toast({ title: 'Application Approved', description: 'Opening visible browser and auto-filling form...', status: 'info', duration: 2500 })
+        try {
+          const fillRes = await api.fillBrowserForm(selectedJob.id)
+          const count = fillRes.filled_fields?.length || 0
+          if (count > 0) {
+            toast({ title: 'Opened & Auto-Filled in Browser', description: `Filled ${count} fields. Review & click Submit in the browser.`, status: 'success', duration: 4500 })
+          } else {
+            toast({ title: 'Browser Opened', description: fillRes.message || 'Open the application form and click Auto-Fill again.', status: 'warning', duration: 4500 })
+          }
+        } catch (fillErr) {
+          toast({ title: 'Approved (Auto-Fill Notice)', description: fillErr.response?.data?.error || fillErr.message, status: 'warning', duration: 4000 })
+        }
         loadData()
       }
     } catch (err) {
@@ -273,7 +284,12 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
                       onClick={async () => {
                         try {
                           const res = await api.fillBrowserForm(selectedJob.id)
-                          toast({ title: 'Form Prepared in Browser', description: `Filled ${res.filled_fields?.length || 0} fields. Review & click Submit in browser.`, status: 'success', duration: 3500 })
+                          const count = res.filled_fields?.length || 0
+                          if (count > 0) {
+                            toast({ title: 'Form Prepared in Browser', description: `Filled ${count} fields. Review & click Submit in browser.`, status: 'success', duration: 4000 })
+                          } else {
+                            toast({ title: 'No Matching Form Fields Found', description: res.message || 'Open the application form in the browser and click Auto-Fill again.', status: 'warning', duration: 5000 })
+                          }
                           loadData()
                         } catch (err) {
                           toast({ title: 'Auto-Fill Notice', description: err.response?.data?.error || err.message, status: 'warning' })

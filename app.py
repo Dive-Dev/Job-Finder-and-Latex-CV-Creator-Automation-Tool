@@ -1590,17 +1590,24 @@ def api_browser_agent_fill(job_id):
         return jsonify({"success": False, "error": "Playwright is not installed."}), 400
 
     def _fill():
+        from browser_agent.approval_manager import get_snapshot
+        snap = get_snapshot(job_id) or {}
+        dest_url = snap.get("destination_url") or ""
         ctx = mgr.start()
         pages = ctx.pages
-        if not pages:
-            return {"success": False, "error": "No open browser tab. Launch a job URL first."}
-        res = fill_approved_form_on_page(pages[-1], job_id)
+        page = pages[-1] if pages else ctx.new_page()
+        if (not page.url or page.url == "about:blank") and dest_url:
+            page.goto(dest_url, wait_until="domcontentloaded", timeout=25000)
+            with ctrl.lock:
+                ctrl.status["connected"] = True
+                ctrl.status["current_url"] = page.url
+        res = fill_approved_form_on_page(page, job_id)
         with ctrl.lock:
             ctrl.status["activity"] = f"Prepared {len(res.get('filled_fields', []))} fields (awaiting your Submit click)"
         return res
 
     fut = _get_browser_executor().submit(_fill)
-    result = fut.result(timeout=20)
+    result = fut.result(timeout=45)
     return jsonify(result), (200 if result.get("success") else 400)
 
 if __name__ == '__main__':

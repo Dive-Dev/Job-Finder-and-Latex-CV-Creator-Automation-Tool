@@ -54,9 +54,14 @@ def build_verified_kb(profile):
 
     return {
         "name": str(profile.get("name", "")).strip(),
+        "title": str(profile.get("title", "")).strip(),
+        "summary": str(profile.get("summary", "")).strip(),
         "email": str(profile.get("email", "")).strip(),
         "phone": str(profile.get("phone", "")).strip(),
         "location": str(profile.get("location", "")).strip(),
+        "linkedin": str(profile.get("linkedin", "")).strip(),
+        "github": str(profile.get("github", "")).strip(),
+        "portfolio": str(profile.get("portfolio", "")).strip(),
         "skills": sorted(skills),
         "skills_lower": {s.lower() for s in skills},
         "experiences": experiences,
@@ -67,6 +72,7 @@ def build_verified_kb(profile):
         "work_authorization": profile.get("work_authorization", {}),
         "relocation": profile.get("relocation", ""),
         "salary_expectation": profile.get("salary_expectation", ""),
+        "experience_years_range": str(profile.get("experience_years_range", "")).strip(),
     }
 
 
