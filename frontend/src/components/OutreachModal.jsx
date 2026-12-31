@@ -20,7 +20,6 @@ import {
   FormLabel,
   Box,
   Flex,
-  Divider,
 } from '@chakra-ui/react'
 import { FiCopy, FiRefreshCw, FiExternalLink, FiSend, FiMail, FiCheck } from 'react-icons/fi'
 import { api } from '../api'
@@ -33,6 +32,7 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
   const [connectionNote, setConnectionNote] = useState('')
   const [emailSubject, setEmailSubject] = useState('')
   const [emailBody, setEmailBody] = useState('')
+  const [attachmentFilename, setAttachmentFilename] = useState('')
   const [loading, setLoading] = useState(false)
   const [sendingEmail, setSendingEmail] = useState(false)
   const [deliveryStatus, setDeliveryStatus] = useState(null)
@@ -43,8 +43,9 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
       else if ((contact.role_category || contact.department || '').includes('Manager')) setStrategy('manager')
       else setStrategy('referral')
 
-      setTargetRole(profile?.title || 'Software Engineer')
+      setTargetRole(profile?.title || 'Software Engineer / Backend Developer')
       setRecipientEmail(contact.predicted_email || '')
+      setAttachmentFilename(contact.attachment_filename || contact.pdf_filename || '')
       setDeliveryStatus(null)
 
       if (contact.connection_note) {
@@ -101,12 +102,13 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
         recipient_email: recipientEmail,
         subject: emailSubject,
         body: emailBody,
+        attachment_filename: attachmentFilename.trim() || undefined,
       })
 
       if (res.delivered) {
         setDeliveryStatus({ success: true, message: `Dispatched to ${recipientEmail} via SMTP!` })
         toast({
-          title: 'Referral Email Sent!',
+          title: 'TRANSMISSION SENT VIA SMTP!',
           description: `Delivered to ${recipientEmail}.`,
           status: 'success',
           duration: 4000,
@@ -119,7 +121,6 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
           status: 'info',
           duration: 4500,
         })
-        // If mailto URL provided, offer manual open
         if (res.mailto_url) {
           window.open(res.mailto_url, '_blank')
         }
@@ -154,54 +155,76 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
   const isOverLimit = noteLength > 300
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size={{ base: 'full', md: 'xl' }}>
-      <ModalOverlay backdropFilter="blur(8px)" bg="blackAlpha.700" />
-      <ModalContent bg="#111726" border="1px solid rgba(255,255,255,0.1)" borderRadius="xl" maxW={{ base: '100%', md: '780px' }}>
-        <ModalHeader color="white" borderBottom="1px solid rgba(255,255,255,0.08)" fontSize="md">
-          ✉️ Referral Email & Outreach Studio
+    <Modal isOpen={isOpen} onClose={onClose} size={{ base: 'full', md: 'xl' }} isCentered>
+      <ModalOverlay backdropFilter="blur(8px)" bg="blackAlpha.800" />
+      <ModalContent
+        bg="white"
+        border="1px solid" borderColor="gray.200"
+        boxShadow="xs"
+        color="#111827"
+        maxW={{ base: '100%', md: '780px' }}
+      >
+        <ModalHeader borderBottom="2px solid #2563EB" color="#374151">
+          <Text fontSize="sm">
+            TRANSMIT OUTREACH // Company ALLY DISPATCH
+          </Text>
         </ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton color="#374151" />
 
         <ModalBody py={4}>
-          <Text fontSize="xs" color="cyan.300" fontWeight="600" mb={3}>
-            Target: {contact?.name} ({contact?.role_category || contact?.department || 'Team'}) @ {contact?.company}
+          <Text fontSize="xs" color="#374151" mb={3}>
+            TARGET Company ALLY: {contact?.name} ({contact?.role_category || contact?.department || 'Engineering'}) @ {contact?.company}
           </Text>
 
           <Flex gap={3} wrap={{ base: 'wrap', sm: 'nowrap' }} mb={4}>
             <FormControl flex={1}>
-              <FormLabel fontSize="2xs" color="gray.400" mb={1}>Outreach Strategy</FormLabel>
-              <Select size="xs" value={strategy} onChange={(e) => setStrategy(e.target.value)}>
-                <option value="recruiter">Recruiter / Talent Acquisition Hook</option>
+              <FormLabel fontSize="xs" color="#374151" mb={1}>OUTREACH STRATEGY</FormLabel>
+              <Select
+                size="xs"
+                value={strategy}
+                onChange={(e) => setStrategy(e.target.value)}
+                bg="gray.50"
+                border="1px solid" borderColor="gray.200"
+                color="#111827"
+              >
+                <option value="recruiter">Recruiter / Talent Scout Hook</option>
                 <option value="manager">Engineering Manager / Team Alignment</option>
                 <option value="referral">Peer Engineer / Referral Request</option>
               </Select>
             </FormControl>
 
             <FormControl flex={1}>
-              <FormLabel fontSize="2xs" color="gray.400" mb={1}>Target Position</FormLabel>
-              <Input size="xs" value={targetRole} onChange={(e) => setTargetRole(e.target.value)} />
+              <FormLabel fontSize="xs" color="#374151" mb={1}>TARGET Job TITLE</FormLabel>
+              <Input
+                size="xs"
+                value={targetRole}
+                onChange={(e) => setTargetRole(e.target.value)}
+                bg="gray.50"
+                border="1px solid" borderColor="gray.200"
+                color="#111827"
+              />
             </FormControl>
 
             <Button
               size="xs"
-              variant="outline"
-              mt={{ base: 2, sm: 5 }}
+              className="arcade-btn"
+              mt={{ base: 2, sm: 4 }}
               leftIcon={<FiRefreshCw className={loading ? 'spin' : ''} />}
               isLoading={loading}
               onClick={handleGenerateOutreach}
             >
-              Regenerate
+              REGENERATE
             </Button>
           </Flex>
 
           {/* Recipient Email Address Bar */}
-          <Box mb={4} p={3} bg="blackAlpha.400" borderRadius="lg" border="1px solid rgba(255,255,255,0.06)">
+          <Box mb={4} p={3} className="arcade-card" bg="gray.50" border="1px solid #2563EB">
             <FormControl>
               <Flex justify="space-between" align="center" mb={1}>
-                <FormLabel fontSize="2xs" color="gray.400" mb={0}>Verified Recipient Email</FormLabel>
+                <FormLabel fontSize="xs" color="#374151" mb={0}>RECIPIENT EMAIL TRANSMISSION</FormLabel>
                 {contact?.email_confidence && (
-                  <Badge colorScheme="green" fontSize="3xs">
-                    {contact.email_confidence} Deliverability
+                  <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
+                    {contact.email_confidence} DELIVERABILITY
                   </Badge>
                 )}
               </Flex>
@@ -209,25 +232,40 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
                 size="sm"
                 value={recipientEmail}
                 onChange={(e) => setRecipientEmail(e.target.value)}
-                placeholder="e.g. john.doe@company.com"
-                fontWeight="600"
-                color="brand.200"
+                placeholder="e.g. recruiter@company.com"
+                bg="white"
+                border="1px solid rgba(37, 99, 235, 0.08)"
+                color="#111827"
               />
+              <FormControl mt={2.5}>
+                <FormLabel fontSize="xs" color="#374151" mb={1}>
+                  ATTACH RESUME PDF (FROM OUTPUT FOLDER)
+                </FormLabel>
+                <Input
+                  size="xs"
+                  value={attachmentFilename}
+                  onChange={(e) => setAttachmentFilename(e.target.value)}
+                  placeholder="e.g. Resume_Google_Software.pdf (optional)"
+                  bg="white"
+                  border="1px solid rgba(37, 99, 235, 0.08)"
+                  color="#111827"
+                />
+              </FormControl>
             </FormControl>
           </Box>
 
           {/* LinkedIn Connection Note */}
-          <Box mb={4} p={3} bg="blackAlpha.400" borderRadius="lg" border="1px solid rgba(255,255,255,0.06)">
+          <Box mb={4} p={3} className="arcade-card" bg="gray.50" border="1px solid #2563EB">
             <Flex justify="space-between" align="center" mb={1.5}>
-              <Text fontSize="xs" fontWeight="700" color="white">
-                🔗 LinkedIn Connection Note (Max 300 chars)
+              <Text fontSize="xs" color="#374151">
+                🔗 LINKEDIN SHORT TRANSMISSION (MAX 300 CHARS)
               </Text>
               <HStack spacing={2}>
-                <Badge colorScheme={isOverLimit ? 'red' : 'green'} fontSize="2xs">
+                <Badge bg={isOverLimit ? '#d9534f' : '#2563EB'} color="#111827" fontSize="xs">
                   {noteLength} / 300
                 </Badge>
-                <Button size="2xs" variant="ghost" leftIcon={<FiCopy />} onClick={() => handleCopy(connectionNote, 'LinkedIn Note')}>
-                  Copy
+                <Button size="2xs" className="arcade-btn" leftIcon={<FiCopy />} onClick={() => handleCopy(connectionNote, 'LinkedIn Note')}>
+                  COPY
                 </Button>
               </HStack>
             </Flex>
@@ -236,22 +274,24 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
               rows={3}
               value={connectionNote}
               onChange={(e) => setConnectionNote(e.target.value)}
-              borderColor={isOverLimit ? 'red.400' : 'rgba(255,255,255,0.1)'}
+              bg="white"
+              border={`1px solid ${isOverLimit ? '#d9534f' : '#2563EB'}`}
+              color="#111827"
             />
           </Box>
 
           {/* Full Cold Email / Referral Pitch */}
-          <Box p={3} bg="blackAlpha.400" borderRadius="lg" border="1px solid rgba(255,255,255,0.06)">
+          <Box p={3} className="arcade-card" bg="gray.50" border="1px solid #2563EB">
             <Flex justify="space-between" align="center" mb={1.5}>
-              <Text fontSize="xs" fontWeight="700" color="white">
-                📧 Referral Email / InMail Draft
+              <Text fontSize="xs" color="#374151">
+                📧 IN-DEPTH REFERRAL TRANSMISSION DRAFT
               </Text>
               <HStack spacing={2}>
-                <Button size="2xs" variant="ghost" leftIcon={<FiCopy />} onClick={() => handleCopy(`Subject: ${emailSubject}\n\n${emailBody}`, 'Email draft')}>
-                  Copy Text
+                <Button size="2xs" className="arcade-btn" leftIcon={<FiCopy />} onClick={() => handleCopy(`Subject: ${emailSubject}\n\n${emailBody}`, 'Email draft')}>
+                  COPY
                 </Button>
-                <Button size="2xs" variant="outline" leftIcon={<FiExternalLink />} onClick={handleOpenMailClient}>
-                  Open in Mail App
+                <Button size="2xs" className="arcade-btn-yellow" leftIcon={<FiExternalLink />} onClick={handleOpenMailClient}>
+                  MAIL APP ↗
                 </Button>
               </HStack>
             </Flex>
@@ -261,7 +301,9 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
               value={emailSubject}
               onChange={(e) => setEmailSubject(e.target.value)}
               placeholder="Subject line..."
-              fontWeight="600"
+              bg="white"
+              border="1px solid #2563EB"
+              color="#111827"
             />
             <Textarea
               size="xs"
@@ -269,40 +311,43 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
               value={emailBody}
               onChange={(e) => setEmailBody(e.target.value)}
               placeholder="Full email message..."
+              bg="white"
+              border="1px solid #2563EB"
+              color="#111827"
             />
 
             {/* Direct Send Action */}
-            <Flex justify="space-between" align="center" mt={3} pt={2} borderTop="1px solid rgba(255,255,255,0.06)" wrap="wrap" gap={2}>
+            <Flex justify="space-between" align="center" mt={3} pt={2} borderTop="2px dashed rgba(37, 99, 235, 0.08)" wrap="wrap" gap={2}>
               <Box>
                 {deliveryStatus && (
-                  <Text fontSize="2xs" color={deliveryStatus.success ? 'green.300' : 'yellow.300'}>
+                  <Text fontSize="xs" color={deliveryStatus.success ? '#374151' : '#2563EB'}>
                     {deliveryStatus.success ? '✓ ' : 'ℹ️ '}{deliveryStatus.message}
                   </Text>
                 )}
               </Box>
               <Button
                 size="sm"
-                variant="gradient"
+                className="arcade-btn-orange"
                 leftIcon={<FiSend />}
                 isLoading={sendingEmail}
-                loadingText="Dispatching Email..."
+                loadingText="Dispatching..."
                 onClick={handleSendViaSmtp}
               >
-                Send Email via SMTP
+                DISPATCH VIA SMTP 🚀
               </Button>
             </Flex>
           </Box>
         </ModalBody>
 
-        <ModalFooter borderTop="1px solid rgba(255,255,255,0.08)">
+        <ModalFooter borderTop="2px solid #2563EB">
           <HStack spacing={2}>
             {contact?.profile_url && (
-              <Button as="a" href={contact.profile_url} target="_blank" size="sm" variant="outline" rightIcon={<FiExternalLink />}>
-                Open LinkedIn
+              <Button as="a" href={contact.profile_url} target="_blank" size="sm" className="arcade-btn" rightIcon={<FiExternalLink />}>
+                LINKEDIN ↗
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={onClose}>
-              Close
+            <Button size="sm" variant="ghost" fontSize="xs" color="#4B5563" onClick={onClose}>
+              CLOSE
             </Button>
           </HStack>
         </ModalFooter>

@@ -25,6 +25,7 @@ import {
   SimpleGrid,
   useDisclosure,
   Tooltip,
+  useColorModeValue,
 } from '@chakra-ui/react'
 import {
   FiGrid,
@@ -39,10 +40,13 @@ import {
   FiAward,
   FiCopy,
   FiTrendingUp,
+  FiRefreshCw,
+  FiMapPin,
 } from 'react-icons/fi'
 import { api } from '../api'
 import JobDetailDrawer from './JobDetailDrawer'
 import { matchComplexJobQuery } from '../utils/queryParser'
+import { detectCountry, getCountryFlag, getUniqueCountries, filterAndSortJobs, MATCH_PERCENT_OPTIONS } from '../utils/locationHelper'
 
 export default function PipelineTab({
   jobs = [],
@@ -55,7 +59,11 @@ export default function PipelineTab({
   const toast = useToast()
   const [viewMode, setViewMode] = useState('sheets') // 'sheets' | 'kanban'
   const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('All')
   const [growthFilter, setGrowthFilter] = useState('All')
+  const [countryFilter, setCountryFilter] = useState('All')
+  const [matchFilter, setMatchFilter] = useState('all')
+  const [sortBy, setSortBy] = useState('date_desc')
   const [deduplicating, setDeduplicating] = useState(false)
   const [selectedIds, setSelectedIds] = useState(new Set())
 
@@ -100,13 +108,40 @@ export default function PipelineTab({
     }
   }
 
+  const uniqueCountries = React.useMemo(() => getUniqueCountries(safeJobs), [safeJobs])
+
   const filteredJobs = safeJobs.filter((j) => {
     const status = j.status || 'Wishlist'
     const matchesStatus = statusFilter === 'All' || status === statusFilter
     const matchesGrowth = growthFilter === 'All' || (j.growth_level || '').toLowerCase().includes(growthFilter.toLowerCase())
+    const jobCountry = detectCountry(j.location)
+    const matchesCountry = countryFilter === 'All' || jobCountry.toLowerCase() === countryFilter.toLowerCase()
+    const matchesMatch = matchFilter === 'all' || (parseFloat(j.match_score) || 0) >= parseFloat(matchFilter)
     const matchesQuery = matchComplexJobQuery(j, searchQuery)
-    return matchesStatus && matchesGrowth && matchesQuery
+    return matchesStatus && matchesGrowth && matchesCountry && matchesMatch && matchesQuery
   })
+
+  // Apply sorting (by location, country, score, company, date)
+  const sortedJobs = React.useMemo(() => {
+    return filterAndSortJobs(filteredJobs, { countryFilter: 'All', sortBy })
+  }, [filteredJobs, sortBy])
+
+  // Table pagination state — eliminates DOM lag with 1000+ jobs
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50) // 25, 50, 100, 250, 'All'
+
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [searchQuery, statusFilter, growthFilter, countryFilter, matchFilter, sortBy])
+
+  const totalFiltered = sortedJobs.length
+  const numericPageSize = pageSize === 'All' ? Math.max(1, totalFiltered) : Number(pageSize)
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / (numericPageSize || 1)))
+  const validPage = Math.min(Math.max(1, currentPage), totalPages)
+
+  const paginatedJobs = pageSize === 'All'
+    ? sortedJobs
+    : sortedJobs.slice((validPage - 1) * numericPageSize, validPage * numericPageSize)
 
   const toggleSelect = (id, e) => {
     if (e) e.stopPropagation()
@@ -119,11 +154,17 @@ export default function PipelineTab({
   }
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === filteredJobs.length && filteredJobs.length > 0) {
-      setSelectedIds(new Set())
-    } else {
-      setSelectedIds(new Set(filteredJobs.map((j) => j.id)))
-    }
+    const activeIds = paginatedJobs.map((j) => j.id)
+    const allSelected = activeIds.length > 0 && activeIds.every((id) => selectedIds.has(id))
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (allSelected) {
+        activeIds.forEach((id) => next.delete(id))
+      } else {
+        activeIds.forEach((id) => next.add(id))
+      }
+      return next
+    })
   }
 
   const handleStatusChange = async (id, newStatus) => {
@@ -163,10 +204,8 @@ export default function PipelineTab({
   const handleMarkBatchApplied = async () => {
     if (selectedIds.size === 0) return
     try {
-      for (const id of Array.from(selectedIds)) {
-        await api.updateJobStatus(id, 'Applied')
-      }
-      toast({ title: `Marked ${selectedIds.size} as Applied!`, status: 'success', duration: 2500 })
+      const res = await api.updateJobsBatchStatus(Array.from(selectedIds), 'Applied')
+      toast({ title: `Marked ${res.updated_count || selectedIds.size} as Applied!`, status: 'success', duration: 2500 })
       setSelectedIds(new Set())
       if (refreshJobs) refreshJobs()
     } catch (err) {
@@ -181,46 +220,54 @@ export default function PipelineTab({
 
   const kanbanColumns = ['Wishlist', 'Applied', 'Interviewing', 'Offer', 'Rejected']
 
+  // Color mode dynamic values
+  const metricCardBg = useColorModeValue('#FFFFFF', '#101426')
+  const metricTextDark = useColorModeValue('#0E121E', '#111827')
+  const kanbanColBg = useColorModeValue('#F4F6FC', '#101426')
+  const kanbanCardBg = useColorModeValue('#FFFFFF', '#090c18')
+  const kanbanTextMain = useColorModeValue('#0E121E', '#111827')
+  const kanbanTextSub = useColorModeValue('#4A5568', 'gray.400')
+
   return (
     <Box>
-      {/* 1. Clean Pipeline Metrics Ribbon (Clean visual hierarchy, not crowded) */}
+      {/* 1. Clean Pipeline Metrics */}
       <SimpleGrid columns={{ base: 2, sm: 3, md: 6 }} spacing={3} mb={5}>
-        <Box p={3} bg="dark.card" borderRadius="lg" border="1px solid rgba(255, 246, 244, 0.08)">
-          <Text fontSize="3xs" color="gray.400" fontWeight="700" textTransform="uppercase">Total Tracked</Text>
-          <Text fontSize="lg" fontWeight="800" color="#FFF6F4">{metrics.total}</Text>
+        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+          <Text fontSize="xs" fontWeight="600" color="#4B5563">Total Jobs</Text>
+          <Text fontSize="xl" fontWeight="700" color="gray.900" mt={1}>{metrics.total}</Text>
         </Box>
-        <Box p={3} bg="dark.card" borderRadius="lg" border="1px solid rgba(255, 246, 244, 0.08)">
-          <Text fontSize="3xs" color="#FFA41B" fontWeight="700" textTransform="uppercase">Wishlist</Text>
-          <Text fontSize="lg" fontWeight="800" color="#FFA41B">{metrics.wishlist}</Text>
+        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+          <Text fontSize="xs" fontWeight="600" color="amber.600">Wishlist</Text>
+          <Text fontSize="xl" fontWeight="700" color="gray.900" mt={1}>{metrics.wishlist}</Text>
         </Box>
-        <Box p={3} bg="dark.card" borderRadius="lg" border="1px solid rgba(255, 246, 244, 0.08)">
-          <Text fontSize="3xs" color="#8f98f3" fontWeight="700" textTransform="uppercase">Applied</Text>
-          <Text fontSize="lg" fontWeight="800" color="#525FE1">{metrics.applied}</Text>
+        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+          <Text fontSize="xs" fontWeight="600" color="blue.600">Applied</Text>
+          <Text fontSize="xl" fontWeight="700" color="blue.600" mt={1}>{metrics.applied}</Text>
         </Box>
-        <Box p={3} bg="dark.card" borderRadius="lg" border="1px solid rgba(255, 246, 244, 0.08)">
-          <Text fontSize="3xs" color="#F86F03" fontWeight="700" textTransform="uppercase">Interviewing</Text>
-          <Text fontSize="lg" fontWeight="800" color="#F86F03">{metrics.interviewing}</Text>
+        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+          <Text fontSize="xs" fontWeight="600" color="orange.600">Interviewing</Text>
+          <Text fontSize="xl" fontWeight="700" color="orange.600" mt={1}>{metrics.interviewing}</Text>
         </Box>
-        <Box p={3} bg="dark.card" borderRadius="lg" border="1px solid rgba(255, 246, 244, 0.08)">
-          <Text fontSize="3xs" color="green.400" fontWeight="700" textTransform="uppercase">Offers</Text>
-          <Text fontSize="lg" fontWeight="800" color="green.300">{metrics.offer}</Text>
+        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+          <Text fontSize="xs" fontWeight="600" color="green.600">Offers</Text>
+          <Text fontSize="xl" fontWeight="700" color="green.600" mt={1}>{metrics.offer}</Text>
         </Box>
-        <Box p={3} bg="dark.card" borderRadius="lg" border="1px solid rgba(255, 246, 244, 0.08)">
-          <Text fontSize="3xs" color="gray.500" fontWeight="700" textTransform="uppercase">Archived</Text>
-          <Text fontSize="lg" fontWeight="800" color="gray.500">{metrics.rejected}</Text>
+        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+          <Text fontSize="xs" fontWeight="600" color="#4B5563">Rejected</Text>
+          <Text fontSize="xl" fontWeight="700" color="#4B5563" mt={1}>{metrics.rejected}</Text>
         </Box>
       </SimpleGrid>
 
-      {/* 2. Top Filter & Search Controls (Generous whitespace & clear layout) */}
-      <Card bg="dark.card" borderColor="rgba(255, 246, 244, 0.08)" borderWidth="1px" mb={5}>
+      {/* 2. Top Filter & Search Controls */}
+      <Card bg="white" borderColor="gray.200" borderWidth="1px" borderRadius="xl" boxShadow="xs" mb={5}>
         <CardBody p={4}>
-          <Flex justify="space-between" align="center" direction={{ base: 'column', md: 'row' }} gap={3}>
-            {/* Search Input & Status Dropdown */}
-            <Flex flex={1} w={{ base: 'full', md: 'auto' }} gap={3} direction={{ base: 'column', sm: 'row' }}>
-              <Box position="relative" flex={1}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap={3}>
+            {/* Search Input & Filters */}
+            <Flex flex={1} minW={{ base: 'full', lg: '600px' }} gap={2.5} wrap="wrap" align="center">
+              <Box position="relative" flex={1} minW="220px">
                 <Input
                   size="sm"
-                  placeholder="🔍 Complex search: role, company:Amazon, skill:Python, min_score:80, AND / OR..."
+                  placeholder="Search role, company:Amazon, skill:Python, min_score:80..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -253,16 +300,93 @@ export default function PipelineTab({
                 <option value="Foundation">Foundation</option>
               </Select>
 
+              {/* Country Filter Dropdown */}
+              <Select
+                size="sm"
+                maxW={{ base: 'full', sm: '175px' }}
+                value={countryFilter}
+                onChange={(e) => setCountryFilter(e.target.value)}
+                borderColor="rgba(37, 99, 235, 0.08)"
+                _hover={{ borderColor: '#2563EB' }}
+                title="Filter by Country"
+              >
+                <option value="All">🌐 All Countries ({safeJobs.length})</option>
+                {uniqueCountries.map((c) => (
+                  <option key={c.country} value={c.country}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+
+              {/* Match % Filter Dropdown */}
+              <Select
+                size="sm"
+                maxW={{ base: 'full', sm: '150px' }}
+                value={matchFilter}
+                onChange={(e) => setMatchFilter(e.target.value)}
+                borderColor="rgba(16, 185, 129, 0.45)"
+                _hover={{ borderColor: '#10B981' }}
+                title="Filter by Minimum Match %"
+              >
+                {MATCH_PERCENT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    🎯 {opt.label}
+                  </option>
+                ))}
+              </Select>
+
+              {/* Sort By Dropdown */}
+              <Select
+                size="sm"
+                maxW={{ base: 'full', sm: '190px' }}
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                borderColor="rgba(37, 99, 235, 0.08)"
+                _hover={{ borderColor: '#2563EB' }}
+                fontWeight="600"
+                title="Sort Opportunities"
+              >
+                <option value="location_asc">📍 Sort: Location (A → Z)</option>
+                <option value="location_desc">📍 Sort: Location (Z → A)</option>
+                <option value="country_asc">🌐 Sort: Country (A → Z)</option>
+                <option value="match_desc">⚡ Sort: Match XP (High → Low)</option>
+                <option value="growth_desc">📈 Sort: Growth (High → Low)</option>
+                <option value="company_asc">🏢 Sort: Company (A → Z)</option>
+                <option value="title_asc">💼 Sort: Role Title (A → Z)</option>
+                <option value="date_desc">🕒 Sort: Newest Added</option>
+              </Select>
+
               <Button
                 size="sm"
                 variant="outline"
-                borderColor="rgba(248, 111, 3, 0.35)"
-                color="#F86F03"
-                _hover={{ bg: 'rgba(248, 111, 3, 0.12)' }}
+                borderColor="gray.300"
+                color="gray.700"
+                bg="white"
+                _hover={{ bg: 'gray.50', borderColor: 'gray.400' }}
+                leftIcon={<FiRefreshCw />}
+                flexShrink={0}
+                onClick={() => {
+                  if (refreshJobs) refreshJobs()
+                  toast({ title: 'Pipeline Refreshed', status: 'info', duration: 1500 })
+                }}
+                fontSize="xs"
+                title="Reload latest jobs from database"
+              >
+                Refresh
+              </Button>
+
+              <Button
+                size="sm"
+                variant="outline"
+                borderColor="gray.300"
+                color="gray.700"
+                bg="white"
+                _hover={{ bg: 'gray.50', borderColor: 'gray.400' }}
                 leftIcon={<FiCopy />}
+                flexShrink={0}
                 onClick={handleDeduplicatePipeline}
                 isLoading={deduplicating}
-                fontSize="2xs"
+                fontSize="xs"
                 title="Detect and merge duplicate job postings in pipeline"
               >
                 Clean Duplicates
@@ -295,8 +419,8 @@ export default function PipelineTab({
             <Flex
               mt={3}
               p={2.5}
-              bg="rgba(82, 95, 225, 0.14)"
-              border="1px solid rgba(82, 95, 225, 0.35)"
+              bg="rgba(37, 99, 235, 0.08)"
+              border="1px solid rgba(37, 99, 235, 0.08)"
               borderRadius="lg"
               justify="space-between"
               align="center"
@@ -304,16 +428,16 @@ export default function PipelineTab({
               gap={2}
             >
               <HStack spacing={2}>
-                <Badge bg="rgba(248, 111, 3, 0.2)" color="#F86F03" border="1px solid rgba(248, 111, 3, 0.4)" fontSize="xs" px={2} py={0.5}>
+                <Badge bg="rgba(37, 99, 235, 0.08)" color="#2563EB" border="1px solid rgba(37, 99, 235, 0.08)" fontSize="xs" px={2} py={0.5}>
                   {selectedIds.size} Selected
                 </Badge>
-                <Text fontSize="xs" color="#FFF6F4">Quick batch actions:</Text>
+                <Text fontSize="xs" color="#111827">Quick batch actions:</Text>
               </HStack>
               <HStack spacing={2}>
                 <Button size="xs" colorScheme="red" leftIcon={<FiTrash2 />} onClick={handleDeleteBatch}>
                   Delete Selected
                 </Button>
-                <Button size="xs" variant="retroOrange" leftIcon={<FiCheckCircle />} onClick={handleMarkBatchApplied}>
+                <Button size="xs" variant="solid" leftIcon={<FiCheckCircle />} onClick={handleMarkBatchApplied}>
                   Mark Applied
                 </Button>
                 <Button size="xs" variant="ghost" onClick={() => setSelectedIds(new Set())}>
@@ -325,42 +449,92 @@ export default function PipelineTab({
         </CardBody>
       </Card>
 
-      {/* 3. Sheets Table View (Clean, readable, uncluttered) */}
+      {/* 3. Sheets Table View */}
       {viewMode === 'sheets' && (
-        <Card bg="dark.card" borderColor="rgba(255,255,255,0.08)" borderWidth="1px">
+        <Card bg="white" borderColor="gray.200" borderWidth="1px" borderRadius="xl" boxShadow="xs">
           <CardBody p={0}>
             <Box overflowX="auto" overflowY="auto" maxH="72vh" className="custom-scroll">
               <Table variant="simple" size="sm">
-                <Thead bg="rgba(255,255,255,0.02)">
+                <Thead bg="gray.50">
                   <Tr>
                     <Th width="40px" textAlign="center">
                       <Checkbox
                         size="sm"
-                        colorScheme="purple"
-                        isChecked={selectedIds.size === filteredJobs.length && filteredJobs.length > 0}
+                        colorScheme="blue"
+                        isChecked={paginatedJobs.length > 0 && paginatedJobs.every((j) => selectedIds.has(j.id))}
+                        isIndeterminate={paginatedJobs.some((j) => selectedIds.has(j.id)) && !paginatedJobs.every((j) => selectedIds.has(j.id))}
                         onChange={toggleSelectAll}
                       />
                     </Th>
-                    <Th color="gray.400" width="85px" fontSize="3xs">ATS Match</Th>
-                    <Th color="gray.400" fontSize="3xs">Position & Role</Th>
-                    <Th color="gray.400" fontSize="3xs">Company</Th>
-                    <Th color="gray.400" fontSize="3xs" display={{ base: 'none', md: 'table-cell' }}>Location</Th>
-                    <Th color="gray.400" width="135px" fontSize="3xs">Status</Th>
-                    <Th color="gray.400" textAlign="right" fontSize="3xs">Actions</Th>
+                    <Th
+                      color="gray.600"
+                      width="115px"
+                      fontSize="xs"
+                      cursor="pointer"
+                      userSelect="none"
+                      _hover={{ color: 'gray.900' }}
+                      onClick={() => setSortBy(s => s === 'match_desc' ? 'date_desc' : 'match_desc')}
+                      title="Sort by Match %"
+                    >
+                      Match {sortBy === 'match_desc' ? '▼' : '↕'}
+                    </Th>
+                    <Th
+                      color="gray.600"
+                      fontSize="xs"
+                      cursor="pointer"
+                      userSelect="none"
+                      _hover={{ color: 'gray.900' }}
+                      onClick={() => setSortBy(s => s === 'title_asc' ? 'date_desc' : 'title_asc')}
+                      title="Sort by Title (A-Z)"
+                    >
+                      Role {sortBy === 'title_asc' ? '▲' : '↕'}
+                    </Th>
+                    <Th
+                      color="gray.600"
+                      fontSize="xs"
+                      cursor="pointer"
+                      userSelect="none"
+                      _hover={{ color: 'gray.900' }}
+                      onClick={() => setSortBy(s => s === 'company_asc' ? 'date_desc' : 'company_asc')}
+                      title="Sort by Company (A-Z)"
+                    >
+                      Company {sortBy === 'company_asc' ? '▲' : '↕'}
+                    </Th>
+                    <Th
+                      color="gray.600"
+                      fontSize="xs"
+                      display={{ base: 'none', md: 'table-cell' }}
+                      cursor="pointer"
+                      userSelect="none"
+                      _hover={{ color: 'gray.900' }}
+                      onClick={() => setSortBy(s => s === 'location_asc' ? 'location_desc' : 'location_asc')}
+                      title="Click to sort by Location (A-Z / Z-A)"
+                    >
+                      <HStack spacing={1}>
+                        <Text>Location</Text>
+                        <Badge bg="gray.200" color="gray.700" fontSize="xs" px={1.5}>
+                          {sortBy === 'location_asc' ? '▲' : sortBy === 'location_desc' ? '▼' : sortBy === 'country_asc' ? 'Country' : '↕'}
+                        </Badge>
+                      </HStack>
+                    </Th>
+                    <Th color="gray.600" width="145px" fontSize="xs">Status</Th>
+                    <Th color="gray.600" textAlign="right" fontSize="xs">Actions</Th>
                   </Tr>
                 </Thead>
                 <Tbody>
-                  {filteredJobs.length > 0 ? (
-                    filteredJobs.map((j) => {
+                  {paginatedJobs.length > 0 ? (
+                    paginatedJobs.map((j) => {
                       const score = j.match_score || 75
                       const isSel = selectedIds.has(j.id)
                       const status = j.status || 'Wishlist'
+                      const countryName = detectCountry(j.location)
+                      const countryFlag = getCountryFlag(countryName)
 
                       return (
                         <Tr
                           key={j.id}
-                          bg={isSel ? 'rgba(82, 95, 225, 0.12)' : undefined}
-                          _hover={{ bg: 'rgba(255, 246, 244, 0.04)', cursor: 'pointer' }}
+                          bg={isSel ? 'rgba(37, 99, 235, 0.08)' : undefined}
+                          _hover={{ bg: 'rgba(37, 99, 235, 0.08)', cursor: 'pointer' }}
                           onClick={() => openDrawerForJob(j)}
                         >
                           {/* Checkbox */}
@@ -373,26 +547,37 @@ export default function PipelineTab({
                             />
                           </Td>
 
-                          {/* Match Score & Growth Badge */}
+                          {/* 8-bit Match % & Growth Badge */}
                           <Td>
-                            <VStack align="start" spacing={1}>
+                            <VStack align="start" spacing={1} minW="110px">
                               <Badge
-                                bg={score >= 80 ? 'rgba(16, 185, 129, 0.2)' : score >= 70 ? 'rgba(82, 95, 225, 0.2)' : 'rgba(255, 164, 27, 0.2)'}
-                                color={score >= 80 ? '#10b981' : score >= 70 ? '#8f98f3' : '#FFA41B'}
-                                border="1px solid"
-                                borderColor={score >= 80 ? 'rgba(16, 185, 129, 0.4)' : score >= 70 ? 'rgba(82, 95, 225, 0.4)' : 'rgba(255, 164, 27, 0.4)'}
+                                bg={score >= 80 ? 'rgba(16, 185, 129, 0.25)' : score >= 70 ? 'rgba(37, 99, 235, 0.08)' : 'rgba(229, 231, 235, 0.6)'}
+                                color={score >= 80 ? '#10b981' : score >= 70 ? '#2563EB' : '#374151'}
+                                border="1.5px solid"
+                                borderColor={score >= 80 ? '#10b981' : score >= 70 ? '#2563EB' : '#374151'}
                                 fontSize="xs"
-                                fontWeight="800"
+                                fontFamily="pixel"
                               >
-                                {score}%
+                                {score}% Match
                               </Badge>
+                              {/* Stepped Retro Progress Bar */}
+                              <Box w="full" bg="gray.50" border="1px solid rgba(37, 99, 235, 0.08)" h="6px" overflow="hidden">
+                                <Box
+                                  h="full"
+                                  w={`${score}%`}
+                                  bg={score >= 80 ? '#10b981' : score >= 70 ? '#2563EB' : '#2563EB'}
+                                  boxShadow={`0 0 6px ${score >= 80 ? '#10b981' : '#2563EB'}`}
+                                />
+                              </Box>
                               {j.growth_level && (
                                 <Badge
-                                  bg={j.growth_level.includes('Stretch') ? 'rgba(248, 111, 3, 0.16)' : j.growth_level.includes('Leadership') ? 'rgba(82, 95, 225, 0.2)' : 'rgba(16, 185, 129, 0.14)'}
-                                  color={j.growth_level.includes('Stretch') ? '#F86F03' : j.growth_level.includes('Leadership') ? '#8f98f3' : '#10b981'}
-                                  fontSize="3xs"
+                                  bg={j.growth_level.includes('Stretch') ? 'rgba(37, 99, 235, 0.08)' : 'rgba(37, 99, 235, 0.08)'}
+                                  color={j.growth_level.includes('Stretch') ? '#2563EB' : '#2563EB'}
+                                  border="1px solid"
+                                  borderColor={j.growth_level.includes('Stretch') ? '#2563EB' : '#2563EB'}
+                                  fontSize="xs"
+                                  fontFamily="arcade"
                                   px={1}
-                                  borderRadius="xs"
                                 >
                                   {j.growth_level}
                                 </Badge>
@@ -403,10 +588,10 @@ export default function PipelineTab({
                           {/* Title & Type */}
                           <Td py={3}>
                             <VStack align="start" spacing={0.5}>
-                              <Text fontWeight="700" color="#FFF6F4" fontSize="xs">
+                              <Text fontWeight="600" color="gray.900" fontSize="xs">
                                 {j.title}
                               </Text>
-                              <Text fontSize="3xs" color="gray.500">
+                              <Text fontSize="xs" color="#4B5563">
                                 {j.role_type || 'Full-time'}
                               </Text>
                             </VStack>
@@ -414,16 +599,31 @@ export default function PipelineTab({
 
                           {/* Company */}
                           <Td py={3}>
-                            <Text color="#FFA41B" fontWeight="700" fontSize="xs">
+                            <Text color="blue.700" fontWeight="600" fontSize="xs">
                               {j.company}
                             </Text>
                           </Td>
 
-                          {/* Location */}
+                          {/* Location & Country */}
                           <Td py={3} display={{ base: 'none', md: 'table-cell' }}>
-                            <Text color="gray.400" fontSize="xs" isTruncated maxW="160px">
-                              {j.location || 'Bengaluru, India'}
-                            </Text>
+                            <VStack align="start" spacing={1}>
+                              <HStack spacing={1}>
+                                <Text fontSize="xs">{countryFlag}</Text>
+                                <Text color="gray.700" fontSize="xs" isTruncated maxW="150px" title={j.location || 'Remote'}>
+                                  {j.location || 'Remote'}
+                                </Text>
+                              </HStack>
+                              <Badge
+                                bg="gray.100"
+                                color="gray.700"
+                                border="1px solid"
+                                borderColor="gray.200"
+                                fontSize="xs"
+                                px={1.5}
+                              >
+                                {countryName}
+                              </Badge>
+                            </VStack>
                           </Td>
 
                           {/* Status Select */}
@@ -433,13 +633,13 @@ export default function PipelineTab({
                               value={status}
                               onChange={(e) => handleStatusChange(j.id, e.target.value)}
                               borderRadius="md"
-                              bg="blackAlpha.400"
-                              borderColor="rgba(255, 246, 244, 0.1)"
+                              bg="white"
+                              borderColor="gray.300"
                               fontWeight="600"
                               color={
-                                status === 'Applied' ? '#525FE1' :
-                                status === 'Interviewing' ? '#F86F03' :
-                                status === 'Offer' ? '#10b981' : '#FFF6F4'
+                                status === 'Applied' ? 'blue.600' :
+                                status === 'Interviewing' ? 'orange.600' :
+                                status === 'Offer' ? 'green.600' : 'gray.800'
                               }
                             >
                               <option value="Wishlist">Wishlist</option>
@@ -468,14 +668,12 @@ export default function PipelineTab({
                                   as="a"
                                   href={j.job_url}
                                   target="_blank"
+                                  rel="noopener noreferrer"
                                   size="xs"
                                   variant="gradient"
-                                  title="Open Official Job Application Link"
-                                  onClick={() => {
-                                    if (status === 'Wishlist') handleStatusChange(j.id, 'Applied')
-                                  }}
+                                  title="Open Official Job Application Link (status updates only after explicit confirmation)"
                                 >
-                                  Apply ↗
+                                  Open ↗
                                 </Button>
                               )}
 
@@ -495,88 +693,238 @@ export default function PipelineTab({
                     })
                   ) : (
                     <Tr>
-                      <Td colSpan={7} textAlign="center" py={12} color="gray.500">
-                        <Box fontSize="3xl" mb={2}>🔍</Box>
-                        <Text fontSize="sm" color="gray.400" fontWeight="600">No applications match your filter.</Text>
-                        <Text fontSize="xs" color="gray.600" mt={1}>Try changing the status filter or search keywords.</Text>
+                      <Td colSpan={7} textAlign="center" py={12} color="#4B5563">
+                        <Text fontSize="sm" color="#111827" fontWeight="600">
+                          {safeJobs.length === 0 ? 'No jobs saved yet' : 'No jobs match your filters'}
+                        </Text>
+                        <Text fontSize="xs" color="#4B5563" mt={1}>
+                          {safeJobs.length === 0
+                            ? 'Open Autonomous Agent or Job Discovery from the left menu to find jobs.'
+                            : 'Try changing the status, country, or search keywords.'}
+                        </Text>
                       </Td>
                     </Tr>
                   )}
                 </Tbody>
               </Table>
             </Box>
+
+            {/* Clean Pagination Footer */}
+            <Flex
+              justify="space-between"
+              align="center"
+              px={4}
+              py={2.5}
+              bg="#FAFAFA"
+              borderTop="1px solid"
+              borderColor="#E5E7EB"
+              flexWrap="wrap"
+              gap={2}
+            >
+              <HStack spacing={2}>
+                <Text fontSize="xs" color="#4B5563" fontWeight="500">
+                  Showing {totalFiltered === 0 ? 0 : (validPage - 1) * numericPageSize + 1}–{Math.min(validPage * numericPageSize, totalFiltered)} of {totalFiltered} jobs
+                </Text>
+                {selectedIds.size > 0 && (
+                  <Badge colorScheme="blue" fontSize="xs" px={2}>
+                    {selectedIds.size} selected
+                  </Badge>
+                )}
+              </HStack>
+
+              <HStack spacing={3}>
+                <HStack spacing={1.5}>
+                  <Text fontSize="xs" color="#4B5563">Per page:</Text>
+                  <Select
+                    size="xs"
+                    w="78px"
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(e.target.value === 'All' ? 'All' : Number(e.target.value))
+                      setCurrentPage(1)
+                    }}
+                    bg="white"
+                    borderColor="#E5E7EB"
+                    fontSize="xs"
+                  >
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                    <option value={250}>250</option>
+                    <option value="All">All</option>
+                  </Select>
+                </HStack>
+
+                {pageSize !== 'All' && totalPages > 1 && (
+                  <HStack spacing={1}>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      isDisabled={validPage <= 1}
+                      onClick={() => setCurrentPage(1)}
+                      title="First Page"
+                      fontSize="xs"
+                      px={2}
+                      fontFamily="pixel"
+                    >
+                      «
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      isDisabled={validPage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      title="Previous Page"
+                      fontSize="xs"
+                      px={2}
+                      fontFamily="pixel"
+                    >
+                      ‹
+                    </Button>
+                    <Text fontSize="xs" fontFamily="pixel" color="#374151" px={1.5}>
+                      {validPage} / {totalPages}
+                    </Text>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      isDisabled={validPage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      title="Next Page"
+                      fontSize="xs"
+                      px={2}
+                      fontFamily="pixel"
+                    >
+                      ›
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      isDisabled={validPage >= totalPages}
+                      onClick={() => setCurrentPage(totalPages)}
+                      title="Last Page"
+                      fontSize="xs"
+                      px={2}
+                      fontFamily="pixel"
+                    >
+                      »
+                    </Button>
+                  </HStack>
+                )}
+              </HStack>
+            </Flex>
           </CardBody>
         </Card>
       )}
 
       {/* 4. Kanban Board View (Spacious, modern card columns) */}
       {viewMode === 'kanban' && (
-        <Grid templateColumns={{ base: '1fr', md: 'repeat(3, 1fr)', xl: 'repeat(5, 1fr)' }} gap={4} alignItems="start">
+        <Grid templateColumns={{ base: '1fr', md: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)', xl: 'repeat(5, 1fr)' }} gap={3.5} alignItems="start">
           {kanbanColumns.map((colName) => {
-            const colJobs = filteredJobs.filter((j) => (j.status || 'Wishlist') === colName)
+            const colJobs = sortedJobs.filter((j) => (j.status || 'Wishlist') === colName)
             return (
               <Box
                 key={colName}
-                bg="#111726"
+                bg={kanbanColBg}
                 p={3.5}
-                borderRadius="xl"
-                border="1px solid rgba(255,255,255,0.08)"
+                borderRadius="sm"
+                border="2px solid"
+                borderColor={
+                  colName === 'Offer' ? 'rgba(16, 185, 129, 0.6)' :
+                  colName === 'Interviewing' ? '#2563EB' :
+                  colName === 'Applied' ? '#2563EB' : 'rgba(37, 99, 235, 0.08)'
+                }
+                boxShadow="xs"
                 minH="350px"
               >
-                <Flex justify="space-between" align="center" mb={3} pb={2} borderBottom="1px solid rgba(255,255,255,0.06)">
-                  <Heading size="xs" color="white" fontWeight="700">
-                    {colName}
+                <Flex justify="space-between" align="center" mb={3} pb={2} borderBottom="2px solid rgba(37, 99, 235, 0.08)">
+                  <Heading size="xs" color={kanbanTextMain} fontFamily="arcade" fontSize="xs" letterSpacing="0.04em">
+                    {colName === 'Wishlist' ? 'Job BOARD' :
+                     colName === 'Applied' ? 'STAGE 1: APPLIED' :
+                     colName === 'Interviewing' ? 'BOSS BATTLE' :
+                     colName === 'Offer' ? 'VICTORY 🏆' : 'GAME OVER'}
                   </Heading>
-                  <Badge colorScheme="purple" fontSize="xs" borderRadius="full" px={2}>
+                  <Badge bg="rgba(37, 99, 235, 0.08)" color="#374151" border="1px solid #374151" fontFamily="pixel" fontSize="xs" px={1.5}>
                     {colJobs.length}
                   </Badge>
                 </Flex>
 
                 <VStack spacing={3} align="stretch">
                   {colJobs.length === 0 ? (
-                    <Box py={8} textAlign="center" color="gray.600" fontSize="2xs">
-                      No jobs in {colName}
+                    <Box py={8} textAlign="center" color={kanbanTextSub} fontSize="xs" fontFamily="pixel">
+                      NO Jobs IN {colName.toUpperCase()}
                     </Box>
                   ) : (
-                    colJobs.map((j) => (
-                      <Card
-                        key={j.id}
-                        bg="rgba(0,0,0,0.3)"
-                        borderColor="rgba(255,255,255,0.06)"
-                        borderWidth="1px"
-                        cursor="pointer"
-                        _hover={{ borderColor: 'brand.500', transform: 'translateY(-2px)' }}
-                        transition="all 0.2s"
-                        onClick={() => openDrawerForJob(j)}
-                      >
-                        <CardBody p={3.5}>
-                          <Flex justify="space-between" align="start" mb={1.5}>
-                            <Text fontWeight="700" color="white" fontSize="xs" isTruncated maxW="160px">
-                              {j.title}
-                            </Text>
-                            <Badge colorScheme="green" fontSize="2xs">{j.match_score || 75}%</Badge>
-                          </Flex>
-                          <Text fontSize="xs" color="cyan.300" fontWeight="600">{j.company}</Text>
-                          <Text fontSize="3xs" color="gray.500" mt={1}>{j.location || 'Bengaluru, India'}</Text>
-
-                          <Flex justify="space-between" align="center" mt={3} pt={2} borderTop="1px solid rgba(255,255,255,0.04)">
-                            <Text fontSize="3xs" color="gray.400">Click to view details</Text>
-                            {j.job_url && (
-                              <Button
-                                as="a"
-                                href={j.job_url}
-                                target="_blank"
-                                size="3xs"
-                                variant="gradient"
-                                onClick={(e) => e.stopPropagation()}
+                    colJobs.map((j) => {
+                      const score = j.match_score || 75
+                      const countryName = detectCountry(j.location)
+                      const countryFlag = getCountryFlag(countryName)
+                      return (
+                        <Card
+                          key={j.id}
+                          bg={kanbanCardBg}
+                          borderColor="rgba(37, 99, 235, 0.08)"
+                          borderWidth="2px"
+                          borderRadius="sm"
+                          boxShadow="xs"
+                          cursor="pointer"
+                          _hover={{ borderColor: '#374151', boxShadow: '3px 3px 0px #374151', transform: 'translateY(-2px)' }}
+                          transition="all 0.12s steps(2, jump-none)"
+                          onClick={() => openDrawerForJob(j)}
+                        >
+                          <CardBody p={3}>
+                            <Flex justify="space-between" align="start" mb={1.5} gap={1}>
+                              <Text fontWeight="700" color={kanbanTextMain} fontSize="xs" isTruncated w="full" title={j.title}>
+                                {j.title}
+                              </Text>
+                              <Badge
+                                bg="rgba(229, 231, 235, 0.6)"
+                                color="#374151"
+                                border="1px solid #374151"
+                                fontSize="xs"
+                                fontFamily="pixel"
+                                flexShrink={0}
                               >
-                                Apply ↗
-                              </Button>
-                            )}
-                          </Flex>
-                        </CardBody>
-                      </Card>
-                    ))
+                                {score}% Match
+                              </Badge>
+                            </Flex>
+                            <Text fontSize="xs" color="#374151" fontFamily="arcade" fontWeight="700">{j.company}</Text>
+                            <HStack spacing={1} mt={1}>
+                              <Text fontSize="xs">{countryFlag}</Text>
+                              <Text fontSize="xs" color={kanbanTextSub} isTruncated maxW="180px">
+                                {j.location || 'Remote'}
+                              </Text>
+                            </HStack>
+
+                            {/* Stepped XP Meter */}
+                            <Box w="full" bg="rgba(37, 99, 235, 0.08)" border="1px solid rgba(37, 99, 235, 0.08)" h="5px" mt={2} overflow="hidden">
+                              <Box
+                                h="full"
+                                w={`${score}%`}
+                                bg={score >= 80 ? '#10b981' : score >= 70 ? '#2563EB' : '#2563EB'}
+                              />
+                            </Box>
+
+                            <Flex justify="space-between" align="center" mt={3} pt={2} borderTop="1px solid rgba(37, 99, 235, 0.08)">
+                              <Text fontSize="xs" color={kanbanTextSub} fontFamily="arcade">INSPECT 🔍</Text>
+                              {j.job_url && (
+                                <Button
+                                  as="a"
+                                  href={j.job_url}
+                                  target="_blank"
+                                  size="xs"
+                                  variant="solid"
+                                  fontSize="xs"
+                                  fontFamily="arcade"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  APPLY ↗
+                                </Button>
+                              )}
+                            </Flex>
+                          </CardBody>
+                        </Card>
+                      )
+                    })
                   )}
                 </VStack>
               </Box>

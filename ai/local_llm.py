@@ -12,7 +12,7 @@ DEFAULT_CONFIG = {
     "provider": "ollama",          # "ollama", "local_openai", "gemini"
     "ollama_url": "http://localhost:11434",
     "openai_url": "http://localhost:1234/v1",
-    "model": "llama3.2",
+    "model": "qwen2.5:0.5b",
     "temperature": 0.2,
     "timeout": 45
 }
@@ -28,7 +28,7 @@ def get_llm_config():
             pass
     prov = merged.get("provider", "ollama")
     merged["base_url"] = merged.get("ollama_url") if prov == "ollama" else merged.get("openai_url")
-    merged["model_name"] = merged.get("model", "llama3.2")
+    merged["model_name"] = merged.get("model", "qwen2.5:0.5b")
     return merged
 
 def save_llm_config(cfg_updates):
@@ -68,7 +68,7 @@ def detect_local_models():
     # 1. Check Ollama
     try:
         ollama_base = config.get("ollama_url", "http://localhost:11434").rstrip('/')
-        r = requests.get(f"{ollama_base}/api/tags", timeout=3)
+        r = requests.get(f"{ollama_base}/api/tags", timeout=0.8)
         if r.status_code == 200:
             data = r.json()
             models = [m.get("name") for m in data.get("models", []) if m.get("name")]
@@ -80,7 +80,7 @@ def detect_local_models():
     # 2. Check OpenAI Compatible (LM Studio / vLLM / Jan / LocalAI)
     try:
         openai_base = config.get("openai_url", "http://localhost:1234/v1").rstrip('/')
-        r = requests.get(f"{openai_base}/models", timeout=3)
+        r = requests.get(f"{openai_base}/models", timeout=0.8)
         if r.status_code == 200:
             data = r.json()
             models = [m.get("id") for m in data.get("data", []) if m.get("id")]
@@ -94,7 +94,7 @@ def detect_local_models():
 def query_ollama(prompt, system_prompt=None, model=None, json_mode=False, timeout=None):
     config = get_llm_config()
     base_url = config.get("ollama_url", "http://localhost:11434").rstrip('/')
-    target_model = model or config.get("model", "llama3.2")
+    target_model = model or config.get("model", "qwen2.5:0.5b")
     timeout = timeout or config.get("timeout", 45)
 
     payload = {
@@ -112,6 +112,21 @@ def query_ollama(prompt, system_prompt=None, model=None, json_mode=False, timeou
 
     t0 = time.time()
     resp = requests.post(f"{base_url}/api/generate", json=payload, timeout=timeout)
+
+    # If requested model not found (404), check installed models on Ollama and fallback
+    if resp.status_code == 404:
+        try:
+            tags_resp = requests.get(f"{base_url}/api/tags", timeout=3)
+            if tags_resp.status_code == 200:
+                avail = [m.get("name") for m in tags_resp.json().get("models", []) if m.get("name")]
+                if avail and avail[0] != target_model:
+                    fallback_model = avail[0]
+                    payload["model"] = fallback_model
+                    resp = requests.post(f"{base_url}/api/generate", json=payload, timeout=timeout)
+                    target_model = fallback_model
+        except Exception:
+            pass
+
     elapsed_ms = int((time.time() - t0) * 1000)
 
     if resp.status_code == 200:
@@ -219,8 +234,9 @@ def query_llm(prompt, system_prompt=None, json_mode=False, timeout=None):
         except Exception as e:
             errors.append(f"Local OpenAI fallback: {e}")
 
-    # Fallback attempt 2: if local failed, try Gemini if key exists
-    if provider != "gemini" and os.getenv("GEMINI_API_KEY", "").strip():
+    # Fallback attempt 2: only allow cloud Gemini fallback if explicitly opted in via ALLOW_CLOUD_FALLBACK=true
+    allow_cloud = os.getenv("ALLOW_CLOUD_FALLBACK", "false").lower() == "true"
+    if provider != "gemini" and allow_cloud and os.getenv("GEMINI_API_KEY", "").strip():
         try:
             return query_gemini(prompt, system_prompt=system_prompt)
         except Exception as e:

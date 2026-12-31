@@ -180,5 +180,117 @@
       ],
       "has_job_search": true
     }
+  },
+  "stripe": {
+    "company": "Stripe",
+    "official_site": "https://stripe.com",
+    "career_page_url": "https://stripe.com/careers/search",
+    "ats_provider": "Greenhouse",
+    "careers_links_found": [
+      "https://stripe.com/careers/search"
+    ],
+    "crawled_data": {
+      "status_code": 200,
+      "page_title": "Stripe Careers | Open Roles",
+      "meta_description": "We operate at significant scale, but we\u2019re tiny relative to the opportunity ahead. Want to join us? See what career opportunities are available across our global teams.",
+      "open_roles_sample": [],
+      "open_roles_structured": [],
+      "has_job_search": false
+    }
+  },
+  "atlassian": {
+    "company": "Atlassian",
+    "official_site": "https://www.atlassian.com",
+    "career_page_url": "https://www.atlassian.com/company/careers",
+    "ats_provider": "Direct Portal",
+    "careers_links_found": [
+      "https://www.atlassian.com/company/careers"
+    ],
+    "crawled_data": {
+      "status_code": 200,
+      "page_title": "Atlassian Careers: Join the Team | Atlassian",
+      "meta_description": "Explore Atlassian career opportunities, our teams, as well as benefits and perks!",
+      "open_roles_sample": [],
+      "open_roles_structured": [],
+      "has_job_search": false
+    }
+  },
+  "phonepe": {
+    "company": "PhonePe",
+    "official_site": "https://www.phonepe.com",
+    "career_page_url": "https://www.phonepe.com/careers/",
+    "ats_provider": "Direct Portal",
+    "careers_links_found": [
+      "https://www.phonepe.com/careers/"
+    ],
+    "crawled_data": {
+      "status_code": 200,
+      "page_title": "PhonePe - Careers",
+      "meta_description": "Work for a tech-forward, fast-paced payments start-up and build for India\u00e2\u0080\u0099s next billion users! Learn more about career opportunities, job openings and the work culture at PhonePe. Join hands with some of the most experienced people in th",
+      "open_roles_sample": [],
+      "open_roles_structured": [],
+      "has_job_search": false
+    }
+  },
+  "walmart": {
+    "company": "Walmart Global Tech",
+    "official_site": "https://www.walmart.com",
+    "career_page_url": "https://careers.walmart.com/",
+    "ats_provider": "Direct Portal",
+    "careers_links_found": [
+      "https://careers.walmart.com/"
+    ],
+    "crawled_data": {
+      "status_code": 200,
+      "page_title": "Walmart Careers",
+      "meta_description": "Walmart and Sam\u2019s Club offer diverse career opportunities across stores & clubs, supply chain, healthcare, corporate, and technology, empowering associates to grow and make an impact. Guided by values of respect, service, excellence, and in",
+      "open_roles_sample": [],
+      "open_roles_structured": [],
+      "has_job_search": false
+    }
+  },
+  "slice": {
+    "company": "slice",
+    "official_site": "",
+    "career_page_url": "https://slice.careers/",
+    "ats_provider": "Greenhouse",
+    "careers_links_found": [
+      "https://slice.careers/"
+    ],
+    "crawled_data": {}
+  },
+  "infosys": {
+    "company": "Infosys",
+    "official_site": "https://www.infosys.com",
+    "career_page_url": "https://www.infosys.com/careers.html",
+    "ats_provider": "Direct Portal",
+    "careers_links_found": [
+      "https://www.infosys.com/careers.html"
+    ],
+    "crawled_data": {
+      "status_code": 200,
+      "page_title": "",
+      "meta_description": "",
+      "open_roles_sample": [],
+      "open_roles_structured": [],
+      "has_job_search": false
+    }
+  },
+  "deepl": {
+    "company": "DeepL",
+    "official_site": "https://www.deepl.com",
+    "career_page_url": "https://www.deepl.com/en/jobs",
+    "ats_provider": "Ashby",
+    "careers_links_found": [
+      "https://www.deepl.com/en/jobs"
+    ],
+    "crawled_data": {
+      "status_code": 200,
+      "page_title": "Join DeepL: Innovative Career Opportunities in Language AI Tech",
+      "meta_description": "Join us in creating AI that connects the world and empowers how we work.",
+      "open_roles_sample": [],
+      "open_roles_structured": [],
+      "has_job_search": false
+    }
   }
 }

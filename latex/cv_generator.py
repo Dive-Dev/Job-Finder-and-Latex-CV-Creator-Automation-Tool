@@ -202,6 +202,11 @@ def generate_latex_cv(profile=None, job_data=None, output_filename=None, filenam
     for placeholder, val in replacements.items():
         content = content.replace(placeholder, val)
 
+    # Clean up empty delimiter artifacts if some contact fields were omitted
+    content = re.sub(r'(\s*\\,\|\\,\s*)+', r' \,|\, ', content)
+    content = re.sub(r'\\\\\[-1pt\]\s*\\,\|\\,\s*', r'\\\\[-1pt]\n    ', content)
+    content = re.sub(r'\s*\\,\|\\,\s*\\\\\[-1pt\]', r'\\\\[-1pt]', content)
+
     # Save to output file
     if not output_filename:
         safe_name = re.sub(r'[^a-zA-Z0-9_-]', '_', profile.get('name', 'Resume'))
@@ -212,37 +217,24 @@ def generate_latex_cv(profile=None, job_data=None, output_filename=None, filenam
     with open(tex_path, 'w', encoding='utf-8') as f:
         f.write(content)
 
-    # Attempt PDF Compilation if pdflatex or tectonic is in PATH
-    pdf_path = None
-    pdf_compiled = False
-    compile_err = None
-
-    compiler = shutil.which("pdflatex") or shutil.which("tectonic") or shutil.which("xelatex")
-    if compiler:
-        try:
-            if "tectonic" in compiler:
-                cmd = [compiler, tex_path, "--outdir", OUTPUT_DIR]
-            else:
-                cmd = [compiler, "-interaction=nonstopmode", f"-output-directory={OUTPUT_DIR}", tex_path]
-            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
-            target_pdf = tex_path.replace('.tex', '.pdf')
-            if os.path.exists(target_pdf):
-                pdf_path = target_pdf
-                pdf_compiled = True
-        except Exception as e:
-            compile_err = str(e)
+    # Attempt PDF Compilation using local or cloud compiler
+    from latex.pdf_compiler import compile_latex_to_pdf
+    pdf_filename = output_filename.replace('.tex', '.pdf')
+    compile_res = compile_latex_to_pdf(content, pdf_filename)
 
     # Prepare Overleaf encoded export link / helper
     encoded_tex = urllib.parse.quote(content)
-    overleaf_direct_url = f"https://www.overleaf.com/docs?snip_uri=data:application/x-tex;charset=utf-8,{encoded_tex[:2000]}"
+    overleaf_direct_url = f"https://www.overleaf.com/docs?snip_uri=data:application/x-tex;charset=utf-8,{encoded_tex}"
 
     return {
         "latex_code": content,
         "tex_path": tex_path,
         "tex_filename": output_filename,
-        "pdf_compiled": pdf_compiled,
-        "pdf_path": pdf_path,
-        "compiler_available": bool(compiler),
-        "compile_error": compile_err,
+        "pdf_compiled": compile_res.get("pdf_compiled", False),
+        "pdf_path": compile_res.get("pdf_path"),
+        "pdf_filename": compile_res.get("pdf_filename"),
+        "compiler_source": compile_res.get("compiler_source"),
+        "compiler_available": bool(compile_res.get("pdf_compiled")),
+        "compile_error": compile_res.get("error"),
         "overleaf_url": overleaf_direct_url
     }

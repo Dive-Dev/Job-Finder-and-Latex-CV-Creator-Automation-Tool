@@ -15,80 +15,352 @@
       "id": "1",
       "name": "Morning Schedule (8:00 AM Weekdays)",
       "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.1,
-      "position": [250, 300]
+      "typeVersion": 1.2,
+      "position": [220, 260]
     },
     {
       "parameters": {
+        "httpMethod": "POST",
         "path": "jobpulse-trigger",
+        "responseMode": "onReceived",
         "options": {}
       },
       "id": "2",
       "name": "Manual Webhook Trigger",
       "type": "n8n-nodes-base.webhook",
-      "typeVersion": 1,
-      "position": [250, 480],
+      "typeVersion": 2,
+      "position": [220, 460],
       "webhookId": "jobpulse-trigger"
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "http://app:5000/api/agent/run",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "{\n  \"target_roles\": \"Full Stack Developer, Python Developer, Software Engineer\",\n  \"target_companies\": \"Sandisk, Amazon, Swiggy, Zepto, Razorpay\",\n  \"target_location\": \"Bengaluru, Karnataka, India\",\n  \"min_match_threshold\": 75,\n  \"auto_tailor_cv\": true,\n  \"auto_find_hr\": true\n}",
-        "options": {
-          "timeout": 120000
-        }
+        "jsCode": "const item = $input.first().json || {};\nconst headers = item.headers || {};\nconst body = (item.body && typeof item.body === 'object') ? item.body : item;\n\n// Optional webhook shared-secret guard when triggered via HTTP\nconst expectedSecret = $env.JOBPULSE_WEBHOOK_SECRET || '';\nconst isWebhook = Boolean(item.headers && (item.body !== undefined || headers['user-agent']));\nif (isWebhook && expectedSecret) {\n  const provided = headers['x-jobpulse-secret'] || headers['X-Jobpulse-Secret'] || '';\n  if (provided !== expectedSecret) {\n    throw new Error('Unauthorized webhook request: invalid x-jobpulse-secret header.');\n  }\n}\n\nconst market = String(body.market || $env.JOBPULSE_MARKET || 'both').toLowerCase();\nconst marketPresets = {\n  india: {\n    roles: 'Full Stack Developer, Python Developer, Software Engineer, SDE-1',\n    companies: 'Amazon, Razorpay, Zepto, Swiggy, PhonePe, Freshworks',\n    location: 'Bengaluru, Karnataka, India'\n  },\n  germany: {\n    roles: 'Software Engineer, Backend Engineer, Python Developer, Full Stack Developer',\n    companies: 'SAP, Zalando, N26, Personio, Celonis, Delivery Hero, SumUp, DeepL',\n    location: 'Berlin, Munich, Germany'\n  },\n  both: {\n    roles: 'Full Stack Developer, Python Developer, Software Engineer, Backend Engineer',\n    companies: 'Razorpay, Zepto, Swiggy, Amazon, SAP, Zalando, N26, Personio, Celonis',\n    location: 'Bengaluru, India, Berlin, Munich, Germany'\n  }\n};\nconst preset = marketPresets[market] || marketPresets.both;\n\nconst apiBase = ($env.JOBPULSE_API_URL || 'http://app:5000').replace(/\\/$/, '');\nconst targetRoles = body.target_roles || preset.roles;\nconst targetCompanies = body.target_companies || preset.companies;\nconst targetLocation = body.target_location || preset.location;\nconst minThreshold = Number(body.min_match_threshold ?? 72);\nconst maxJobs = Number(body.max_jobs ?? 100);\nconst maxTailor = Number(body.max_tailor ?? 25);\nconst autoTailorCv = body.auto_tailor_cv !== undefined ? Boolean(body.auto_tailor_cv) : true;\nconst autoFindHr = body.auto_find_hr !== undefined ? Boolean(body.auto_find_hr) : true;\nconst maxPollAttempts = Number(body.max_poll_attempts ?? 80);\nconst notifyEmail = body.notify_email || $env.JOBPULSE_NOTIFY_EMAIL || '';\n\nconst companiesList = String(targetCompanies)\n  .split(',')\n  .map((c) => c.trim())\n  .filter(Boolean);\n\nreturn [{\n  json: {\n    market,\n    api_base: apiBase,\n    target_roles: targetRoles,\n    target_companies: targetCompanies,\n    companies_list: companiesList,\n    target_location: targetLocation,\n    min_match_threshold: minThreshold,\n    max_jobs: maxJobs,\n    max_tailor: maxTailor,\n    auto_tailor_cv: autoTailorCv,\n    auto_find_hr: autoFindHr,\n    max_poll_attempts: maxPollAttempts,\n    notify_email: notifyEmail\n  }\n}];"
       },
       "id": "3",
-      "name": "1. Launch Autonomous Job Agent",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.1,
-      "position": [480, 380]
+      "name": "1. Resolve Pipeline Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 360]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $input.first().json;\nconst companies = Array.isArray(cfg.companies_list) && cfg.companies_list.length > 0\n  ? cfg.companies_list\n  : ['Sandisk'];\n\nreturn companies.map((company) => ({\n  json: {\n    company,\n    api_base: cfg.api_base\n  }\n}));"
+      },
+      "id": "4",
+      "name": "2a. Expand Target Companies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 360]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://app:5000/api/company/research",
+        "url": "={{ $json.api_base }}/api/company/research",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\n  \"company\": \"Sandisk\",\n  \"human_pacing\": true\n}",
+        "jsonBody": "={{ JSON.stringify({ company: $json.company, human_pacing: true }) }}",
         "options": {
           "timeout": 60000
         }
       },
-      "id": "4",
-      "name": "2. Human Crawler: Study Company, Products & Clients",
+      "id": "5",
+      "name": "2b. Human Crawler: Study Company",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.1,
-      "position": [700, 380]
+      "typeVersion": 4.2,
+      "position": [900, 360],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('1. Resolve Pipeline Config').first().json;\nconst results = $input.all().map((item) => item.json || {});\nconst studied = results.filter((r) => r.success).length;\nconst failed = results.length - studied;\n\nreturn [{\n  json: {\n    ...cfg,\n    companies_studied: studied,\n    companies_failed: failed\n  }\n}];"
+      },
+      "id": "6",
+      "name": "2c. Aggregate Company Dossiers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 360]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://app:5000/api/agent/train",
+        "url": "={{ $json.api_base }}/api/agent/run",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target_roles: $json.target_roles, target_companies: $json.target_companies, target_location: $json.target_location, min_match_threshold: $json.min_match_threshold, max_jobs: $json.max_jobs, max_tailor: $json.max_tailor, auto_tailor_cv: $json.auto_tailor_cv, auto_find_hr: $json.auto_find_hr, auto_sync_pipeline: true }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "7",
+      "name": "3a. Launch Autonomous Job Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 360],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "agent-started-check",
+              "leftValue": "={{ $json.success === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8",
+      "name": "3b. Agent Started?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1560, 360]
+    },
+    {
+      "parameters": {
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "9",
+      "name": "4a. Wait 15s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1780, 280],
+      "webhookId": "jobpulse-poll-wait"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('1. Resolve Pipeline Config').first().json.api_base }}/api/agent/status",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "10",
+      "name": "4b. Poll Agent Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 280],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('1. Resolve Pipeline Config').first().json;\nconst res = $input.first().json || {};\nconst sd = $getWorkflowStaticData('node');\nconst execKey = 'poll_' + $execution.id;\nconst errKey = 'err_' + $execution.id;\nsd[execKey] = (sd[execKey] || 0) + 1;\nconst pollCount = sd[execKey];\n\nconst state = res.state || (res.status && res.status.state) || '';\nlet route = 'failed';\n\nif (!state) {\n  // Tolerate up to 3 consecutive transient poll errors without aborting a 100-job run\n  sd[errKey] = (sd[errKey] || 0) + 1;\n  if (sd[errKey] < 3 && pollCount < (cfg.max_poll_attempts || 80)) {\n    route = 'running';\n  } else {\n    route = 'failed';\n    delete sd[execKey];\n    delete sd[errKey];\n  }\n} else {\n  sd[errKey] = 0;\n  if (state === 'completed' || state === 'done') {\n    route = 'completed';\n    delete sd[execKey];\n    delete sd[errKey];\n  } else if (state === 'running') {\n    if (pollCount >= (cfg.max_poll_attempts || 80)) {\n      route = 'timed_out';\n      delete sd[execKey];\n      delete sd[errKey];\n    } else {\n      route = 'running';\n    }\n  } else {\n    route = 'failed';\n    delete sd[execKey];\n    delete sd[errKey];\n  }\n}\n\nreturn [{\n  json: {\n    route,\n    poll_count: pollCount,\n    state: state || 'poll_error',\n    progress: res.progress ?? 0,\n    current_step: res.current_step || '',\n    stats: res.stats || {},\n    hr_leads_count: Array.isArray(res.hr_leads) ? res.hr_leads.length : 0,\n    error: res.error || ''\n  }\n}];"
+      },
+      "id": "11",
+      "name": "4c. Evaluate Mission State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2220, 280]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "still-running-check",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "running",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "12",
+      "name": "4d. Still Running?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2440, 280]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "completed-check",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "13",
+      "name": "4e. Completed Successfully?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2660, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('1. Resolve Pipeline Config').first().json.api_base }}/api/agent/stop",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "14",
+      "name": "4f. Stop Hung/Failed Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2660, 500],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const err = $input.first().json || {};\nreturn [{\n  json: {\n    status: 'failed',\n    message: err.error || err.current_step || 'Agent mission failed, timed out, or conflicted with an active run.',\n    details: err\n  }\n}];"
+      },
+      "id": "15",
+      "name": "Handle Error or Conflict",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2880, 500]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('1. Resolve Pipeline Config').first().json.api_base }}/api/agent/train",
         "options": {
           "timeout": 30000
         }
       },
-      "id": "5",
-      "name": "3. Auto-Train Agent (Pre & Post Processing)",
+      "id": "16",
+      "name": "5. Auto-Train Agent (Post-Mission)",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.1,
-      "position": [920, 380]
+      "typeVersion": 4.2,
+      "position": [2880, 220],
+      "continueOnFail": true
     },
     {
       "parameters": {
-        "content": "### 🚀 JobPulse AI Daily Autonomous Report\n- **Target Metro:** Bengaluru, Karnataka, India\n- **Jobs Discovered & Scored:** {{ $json.jobs_analyzed || 'Completed' }}\n- **Company Intel Studied:** Products, Clients & Architecture extracted\n- **Agent Training:** Pre/Post-processing reinforced\n- **Ready:** LaTeX CVs & Cover Letters compiled for 1-click application.",
-        "height": 180,
-        "width": 380
+        "method": "GET",
+        "url": "={{ $('1. Resolve Pipeline Config').first().json.api_base }}/api/email/config",
+        "options": {
+          "timeout": 10000
+        }
       },
-      "id": "6",
-      "name": "Daily Summary Note",
+      "id": "17",
+      "name": "6a. Check SMTP Config",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3100, 220],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('1. Resolve Pipeline Config').first().json;\nconst crawlAgg = $('2c. Aggregate Company Dossiers').first().json;\nconst mission = $('4c. Evaluate Mission State').first().json;\nconst train = $('5. Auto-Train Agent (Post-Mission)').first().json || {};\nconst smtpRes = $input.first().json || {};\nconst smtpCfg = smtpRes.config || {};\n\nconst recipient = cfg.notify_email || smtpCfg.user || '';\nconst canSend = Boolean(smtpCfg.is_configured && recipient);\nconst stats = mission.stats || {};\n\nconst subject = `JobPulse AI Daily Report: ${stats.high_match_count ?? 0} High-Match Jobs Ready`;\nconst body = [\n  `JobPulse AI Daily Autonomous Pipeline Summary`,\n  `Target Roles: ${cfg.target_roles}`,\n  `Target Location: ${cfg.target_location}`,\n  ``,\n  `Company Research:`,\n  `- Companies Studied: ${crawlAgg.companies_studied ?? 0} (Failed: ${crawlAgg.companies_failed ?? 0})`,\n  ``,\n  `Agent Mission Metrics:`,\n  `- Opportunities Scraped: ${stats.vacancies_crawled ?? 0}`,\n  `- Evaluated: ${stats.evaluated_count ?? 0}`,\n  `- High Matches (>= ${cfg.min_match_threshold}%): ${stats.high_match_count ?? 0}`,\n  `- Tailored LaTeX CVs: ${stats.tailored_count ?? 0}`,\n  `- HR Leads Discovered: ${mission.hr_leads_count ?? 0}`,\n  ``,\n  `Auto-Training:`,\n  `- Jobs Analyzed in Memory: ${train.jobs_analyzed ?? 'N/A'}`,\n  `- Epochs Completed: ${train.epochs_completed ?? 'N/A'}`\n].join('\\n');\n\nreturn [{\n  json: {\n    api_base: cfg.api_base,\n    can_send_email: canSend,\n    recipient_email: recipient,\n    subject,\n    body\n  }\n}];"
+      },
+      "id": "18",
+      "name": "6b. Build Daily Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3320, 220]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "can-send-email-check",
+              "leftValue": "={{ $json.can_send_email === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "19",
+      "name": "6c. SMTP Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [3540, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.api_base }}/api/email/send",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ recipient_email: $json.recipient_email, subject: $json.subject, body: $json.body }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "20",
+      "name": "6d. Send Daily Digest Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3760, 140],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {},
+      "id": "21",
+      "name": "6e. Complete (No SMTP Configured)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [3760, 300]
+    },
+    {
+      "parameters": {
+        "content": "### JobPulse AI Autonomous Workflow\n**Optional Env Vars in n8n:**\n- `JOBPULSE_API_URL` (default: `http://app:5000`)\n- `JOBPULSE_WEBHOOK_SECRET` (optional `x-jobpulse-secret` header guard)\n- `JOBPULSE_NOTIFY_EMAIL` (override digest recipient)\n\n**Flow:**\n1. Resolve config (Schedule or Webhook overrides)\n2. Crawl all target companies first\n3. Launch agent & poll `/api/agent/status` every 15s\n4. Run `/api/agent/train` after completion\n5. Email digest if SMTP is configured",
+        "height": 260,
+        "width": 360
+      },
+      "id": "22",
+      "name": "Workflow Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1140, 320]
+      "position": [220, 620]
     }
   ],
   "connections": {
@@ -96,7 +368,7 @@
       "main": [
         [
           {
-            "node": "1. Launch Autonomous Job Agent",
+            "node": "1. Resolve Pipeline Config",
             "type": "main",
             "index": 0
           }
@@ -107,29 +379,211 @@
       "main": [
         [
           {
-            "node": "1. Launch Autonomous Job Agent",
+            "node": "1. Resolve Pipeline Config",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "1. Launch Autonomous Job Agent": {
+    "1. Resolve Pipeline Config": {
       "main": [
         [
           {
-            "node": "2. Human Crawler: Study Company, Products & Clients",
+            "node": "2a. Expand Target Companies",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "2. Human Crawler: Study Company, Products & Clients": {
+    "2a. Expand Target Companies": {
       "main": [
         [
           {
-            "node": "3. Auto-Train Agent (Pre & Post Processing)",
+            "node": "2b. Human Crawler: Study Company",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2b. Human Crawler: Study Company": {
+      "main": [
+        [
+          {
+            "node": "2c. Aggregate Company Dossiers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2c. Aggregate Company Dossiers": {
+      "main": [
+        [
+          {
+            "node": "3a. Launch Autonomous Job Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3a. Launch Autonomous Job Agent": {
+      "main": [
+        [
+          {
+            "node": "3b. Agent Started?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3b. Agent Started?": {
+      "main": [
+        [
+          {
+            "node": "4a. Wait 15s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Error or Conflict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4a. Wait 15s": {
+      "main": [
+        [
+          {
+            "node": "4b. Poll Agent Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4b. Poll Agent Status": {
+      "main": [
+        [
+          {
+            "node": "4c. Evaluate Mission State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4c. Evaluate Mission State": {
+      "main": [
+        [
+          {
+            "node": "4d. Still Running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4d. Still Running?": {
+      "main": [
+        [
+          {
+            "node": "4a. Wait 15s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "4e. Completed Successfully?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4e. Completed Successfully?": {
+      "main": [
+        [
+          {
+            "node": "5. Auto-Train Agent (Post-Mission)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "4f. Stop Hung/Failed Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4f. Stop Hung/Failed Agent": {
+      "main": [
+        [
+          {
+            "node": "Handle Error or Conflict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Auto-Train Agent (Post-Mission)": {
+      "main": [
+        [
+          {
+            "node": "6a. Check SMTP Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6a. Check SMTP Config": {
+      "main": [
+        [
+          {
+            "node": "6b. Build Daily Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6b. Build Daily Digest": {
+      "main": [
+        [
+          {
+            "node": "6c. SMTP Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6c. SMTP Configured?": {
+      "main": [
+        [
+          {
+            "node": "6d. Send Daily Digest Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "6e. Complete (No SMTP Configured)",
             "type": "main",
             "index": 0
           }
@@ -138,5 +592,7 @@
     }
   },
   "active": true,
-  "settings": {}
+  "settings": {
+    "executionOrder": "v1"
+  }
 }

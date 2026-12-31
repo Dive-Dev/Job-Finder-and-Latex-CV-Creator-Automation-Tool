@@ -1,14 +1,47 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 :root {
-  --palette-blue: #525FE1;
-  --palette-orange: #F86F03;
-  --palette-yellow: #FFA41B;
-  --palette-cream: #FFF6F4;
-  --palette-blue-rgb: 82, 95, 225;
-  --palette-orange-rgb: 248, 111, 3;
-  --palette-yellow-rgb: 255, 164, 27;
-  --palette-cream-rgb: 255, 246, 244;
+  --palette-blue: #2563EB;
+  --palette-orange: #2563EB;
+  --palette-yellow: #F59E0B;
+  --palette-cream: #FFFFFF;
+  --arcade-bg-color: #FAFAFA;
+  --arcade-card-bg: #FFFFFF;
+  --arcade-card-hover: #F9FAFB;
+  --arcade-text-main: #111827;
+  --arcade-text-muted: #6B7280;
+  --arcade-border-color: #E5E7EB;
+  --arcade-shadow-color: rgba(17, 24, 39, 0.04);
+}
+
+/* Dark Mode Theme */
+body.chakra-ui-dark, [data-theme="dark"] {
+  --arcade-bg-color: #0B0F19;
+  --arcade-card-bg: #111827;
+  --arcade-card-hover: #1F2937;
+  --arcade-text-main: #F8FAFC;
+  --arcade-text-muted: #94A3B8;
+  --arcade-border-color: rgba(148, 163, 184, 0.16);
+  --arcade-shadow-color: rgba(0, 0, 0, 0.3);
+  background-color: #0B0F19 !important;
+  color: #F8FAFC !important;
+}
+
+/* Light Mode Theme (Practical Default) */
+body.chakra-ui-light, [data-theme="light"] {
+  --arcade-bg-color: #FAFAFA;
+  --arcade-card-bg: #FFFFFF;
+  --arcade-card-hover: #F9FAFB;
+  --arcade-text-main: #111827;
+  --arcade-text-muted: #6B7280;
+  --arcade-border-color: #E5E7EB;
+  --arcade-shadow-color: rgba(17, 24, 39, 0.04);
+  background-color: #FAFAFA !important;
+  color: #111827 !important;
 }
 
 *, *::before, *::after {
@@ -21,9 +54,7 @@ html, body {
   width: 100%;
   overflow-x: hidden;
   min-height: 100vh;
-  background-color: #0a0d16;
-  color: #FFF6F4;
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -35,73 +66,174 @@ html, body {
 }
 
 /* ==========================================================================
-   High-Visibility Custom Scrollbars (Horizontal & Vertical)
-   Utilizing user palette:
-   - Base Blue: #525FE1 rgb(82, 95, 225)
-   - Sunset Orange (Hover): #F86F03 rgb(248, 111, 3)
-   - Amber Yellow (Active): #FFA41B rgb(255, 164, 27)
-   - Cream Border/Contrast: #FFF6F4 rgb(255, 246, 244)
+   Clean Modern Typography Classes (kept as aliases for existing components)
    ========================================================================== */
-
-/* Cross-browser standard scrollbar styling (Firefox & modern browsers) */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #525FE1 #0d1120;
+.font-pixel, .pixel-text,
+.font-arcade, .arcade-text {
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  letter-spacing: -0.01em;
 }
 
-/* WebKit Scrollbars: High visibility for both horizontal & vertical */
+.font-terminal, .terminal-text,
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+}
+
+/* ==========================================================================
+   Minimal Scrollbars
+   ========================================================================== */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
 ::-webkit-scrollbar {
-  width: 10px;  /* Vertical scrollbar width */
-  height: 10px; /* Horizontal scrollbar height */
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0d1120;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 246, 244, 0.08);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #525FE1; /* High-visibility royal blue */
-  border-radius: 6px;
-  border: 2px solid #0d1120; /* Inset padding for crisp contrast */
-  box-shadow: inset 0 0 6px rgba(255, 246, 244, 0.25);
-  min-height: 28px;
-  min-width: 28px;
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #F86F03; /* Vivid sunset orange */
-  border: 2px solid #0d1120;
-  box-shadow: 0 0 10px rgba(248, 111, 3, 0.65);
+  background: rgba(148, 163, 184, 0.55);
 }
 
-::-webkit-scrollbar-thumb:active {
-  background: #FFA41B; /* Bright golden yellow while dragging */
-  border: 2px solid #0d1120;
-  box-shadow: 0 0 12px rgba(255, 164, 27, 0.85);
+/* ==========================================================================
+   Clean Minimal Buttons
+   ========================================================================== */
+.arcade-btn {
+  font-family: 'Inter', 'Plus Jakarta Sans', sans-serif !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  border: 1px solid #CBD5E1 !important;
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  transition: all 0.15s ease !important;
+  cursor: pointer !important;
 }
 
-::-webkit-scrollbar-corner {
-  background: #0d1120;
-  border: 1px solid rgba(255, 246, 244, 0.08);
+.arcade-btn:hover {
+  background-color: #F8FAFC !important;
+  border-color: #94A3B8 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
 }
 
-/* Scroll utility classes for containers needing explicit overflow */
-.custom-scroll,
-.overflow-auto-styled {
-  overflow: auto !important;
+.arcade-btn:active {
+  transform: translateY(0) !important;
 }
 
-.custom-scroll-x {
-  overflow-x: auto !important;
+.arcade-btn-orange {
+  border: 1px solid transparent !important;
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2) !important;
 }
 
-.custom-scroll-y {
-  overflow-y: auto !important;
+.arcade-btn-orange:hover {
+  background-color: #1D4ED8 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25) !important;
 }
 
-/* Spin animation for refresh buttons */
+.arcade-btn-yellow {
+  border: 1px solid #CBD5E1 !important;
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+/* ==========================================================================
+   Clean Minimal Cards
+   ========================================================================== */
+.retro-card, .arcade-card {
+  background-color: var(--arcade-card-bg) !important;
+  border: 1px solid var(--arcade-border-color) !important;
+  box-shadow: 0 1px 3px var(--arcade-shadow-color) !important;
+  border-radius: 12px !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+.chakra-ui-light .retro-card,
+.chakra-ui-light .arcade-card,
+[data-theme="light"] .retro-card,
+[data-theme="light"] .arcade-card {
+  background-color: #FFFFFF !important;
+  color: #111827 !important;
+  border: 1px solid #E5E7EB !important;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04) !important;
+}
+
+.chakra-ui-light .arcade-card p,
+.chakra-ui-light .arcade-card label,
+.chakra-ui-light .arcade-card span,
+[data-theme="light"] .arcade-card p,
+[data-theme="light"] .arcade-card label {
+  color: #111827;
+}
+
+.arcade-card:hover {
+  border-color: #D1D5DB !important;
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.06) !important;
+}
+
+/* Light mode inputs & tables */
+.chakra-ui-light input,
+.chakra-ui-light select,
+.chakra-ui-light textarea,
+[data-theme="light"] input,
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  background-color: #FFFFFF !important;
+  color: #111827 !important;
+  border-color: #E5E7EB !important;
+}
+
+.chakra-ui-light table tr:hover,
+[data-theme="light"] table tr:hover {
+  background-color: #F9FAFB !important;
+}
+
+/* ==========================================================================
+   Clean Progress Bars
+   ========================================================================== */
+.arcade-hp-bar {
+  background: #F3F4F6;
+  border: 1px solid #E5E7EB;
+  border-radius: 9999px;
+  height: 8px;
+  position: relative;
+  overflow: hidden;
+}
+
+.arcade-hp-fill {
+  height: 100%;
+  background: #2563EB;
+  border-radius: 9999px;
+  transition: width 0.3s ease;
+}
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.blink {
+  animation: pulse-soft 1.8s ease-in-out infinite;
+}
+
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -111,32 +243,12 @@ html, body {
   animation: spin 1s linear infinite;
 }
 
-/* Code and Mono text font */
-code, pre, .font-mono {
-  font-family: 'JetBrains Mono', monospace !important;
+.arcade-neon-orange,
+.arcade-neon-blue,
+.arcade-neon-yellow {
+  text-shadow: none;
 }
 
-/* Palette Glow & Gradient utility classes */
-.glow-blue {
-  box-shadow: 0 0 25px rgba(82, 95, 225, 0.35);
-}
-
-.glow-orange {
-  box-shadow: 0 0 25px rgba(248, 111, 3, 0.35);
-}
-
-.glow-yellow {
-  box-shadow: 0 0 25px rgba(255, 164, 27, 0.35);
-}
-
-.gradient-retro {
-  background: linear-gradient(135deg, #525FE1 0%, #F86F03 60%, #FFA41B 100%);
-}
-
-.gradient-sunset {
-  background: linear-gradient(135deg, #F86F03 0%, #FFA41B 100%);
-}
-
-.gradient-royal {
-  background: linear-gradient(135deg, #525FE1 0%, #8f98f3 100%);
+.custom-scroll {
+  overflow: auto !important;
 }

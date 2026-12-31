@@ -8,9 +8,9 @@ load_dotenv()
 
 from sheets.local_db import (
     save_job, save_jobs_batch, get_all_jobs, get_job_by_id, 
-    update_job_status, update_job_details, delete_job, delete_jobs_batch, get_stats,
+    update_job_status, update_jobs_batch_status, update_job_details, delete_job, delete_jobs_batch, get_stats,
     get_user_profile, save_user_profile, list_user_profiles, parse_raw_resume,
-    deduplicate_all_jobs, is_job_present,
+    deduplicate_all_jobs, is_job_present, count_jobs,
     save_contact, get_contacts, update_contact_status, delete_contact
 )
 from sheets.sheets_client import append_job_to_sheet, sync_all_jobs_to_sheet
@@ -34,6 +34,7 @@ from ai.local_llm import get_llm_config, save_llm_config, detect_local_models, q
 from agent.autonomous_agent import get_global_agent
 from latex.cv_generator import generate_latex_cv, OUTPUT_DIR
 from latex.cover_letter_generator import generate_cover_letter
+from scraper.job_validator import fetch_and_prepare_jd_from_url, prepare_structured_jd, validate_job_content
 from agent.company_researcher import study_company_like_a_human
 from sheets.local_db import (
     save_company_research, get_company_research, list_all_company_research, delete_company_research
@@ -43,6 +44,7 @@ from email_engine.mailer import send_referral_email, test_smtp_connection, get_s
 from agent.agent_trainer import run_agent_training_cycle, load_training_profile
 
 app = Flask(__name__, static_folder='static', template_folder='templates')
+FRONTEND_DIST_DIR = os.path.join(os.path.dirname(__file__), 'frontend', 'dist')
 
 def ensure_initial_profile():
     profile = get_user_profile()
@@ -57,6 +59,105 @@ def ensure_initial_profile():
                 print(f"Error loading initial profile: {e}")
 
 ensure_initial_profile()
+
+@app.after_request
+def add_cors_headers(response):
+    response.headers['Access-Control-Allow-Origin'] = '*'
+    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Requested-With'
+    return response
+
+# --- RESILIENCE & RATE-LIMITING MIDDLEWARE ---
+import time
+from collections import defaultdict
+
+_REQUEST_COUNTS = defaultdict(list)
+
+def _is_rate_limited(ip, endpoint, limit=40, window_sec=60):
+    now = time.time()
+    key = f"{ip}:{endpoint}"
+    _REQUEST_COUNTS[key] = [t for t in _REQUEST_COUNTS[key] if now - t < window_sec]
+    if len(_REQUEST_COUNTS[key]) >= limit:
+        return True
+    _REQUEST_COUNTS[key].append(now)
+    return False
+
+@app.before_request
+def rate_limit_check():
+    # Only rate-limit heavy scraping or agent launch endpoints
+    if request.path.startswith('/api/scrape/') or request.path == '/api/agent/run':
+        ip = request.headers.get('X-Forwarded-For', request.remote_addr or '127.0.0.1')
+        if _is_rate_limited(ip, request.path, limit=50, window_sec=60):
+            return jsonify({
+                "success": False,
+                "error": "Rate limit exceeded. Too many scraper/agent requests. Please wait a moment before trying again."
+            }), 429
+
+# --- STRUCTURED GLOBAL ERROR HANDLERS ---
+@app.errorhandler(404)
+def handle_404(e):
+    if request.path.startswith('/api/'):
+        return jsonify({"success": False, "error": f"API endpoint not found: {request.path}"}), 404
+    if os.path.exists(os.path.join(FRONTEND_DIST_DIR, 'index.html')):
+        return send_from_directory(FRONTEND_DIST_DIR, 'index.html')
+    return render_template('index.html')
+
+@app.errorhandler(429)
+def handle_429(e):
+    return jsonify({"success": False, "error": "Too many requests. Please slow down and try again shortly."}), 429
+
+@app.errorhandler(500)
+def handle_500(e):
+    return jsonify({"success": False, "error": "Internal server error occurred"}), 500
+
+@app.errorhandler(Exception)
+def handle_unhandled_exception(e):
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return jsonify({"success": False, "error": e.description}), e.code
+    return jsonify({"success": False, "error": "Internal server error occurred"}), 500
+
+@app.route('/api/<path:path>', methods=['OPTIONS'])
+def options_handler(path):
+    return ('', 204)
+
+@app.route('/api/health', methods=['GET'])
+@app.route('/health', methods=['GET'])
+def api_health():
+    db_ok = False
+    try:
+        from sheets.local_db import get_connection
+        conn = get_connection()
+        conn.execute("SELECT 1").fetchone()
+        conn.close()
+        db_ok = True
+    except Exception:
+        db_ok = False
+
+    models = detect_local_models()
+    llm_online = bool(models.get('ollama', {}).get('connected') or models.get('local_openai', {}).get('connected'))
+    return jsonify({
+        "status": "online" if db_ok else "degraded",
+        "app": "JobPulse AI & LaTeX Studio",
+        "version": "2.0.0",
+        "database": "connected" if db_ok else "error",
+        "local_llm": {
+            "status": "online" if llm_online else "offline",
+            "models": models
+        }
+    }), (200 if db_ok else 503)
+
+@app.route('/api/local-model/status', methods=['GET'])
+def api_local_model_status():
+    cfg = get_llm_config()
+    models = detect_local_models()
+    is_online = bool(models.get('ollama', {}).get('connected') or models.get('local_openai', {}).get('connected'))
+    return jsonify({
+        "success": True,
+        "connected": is_online,
+        "available_models": models,
+        "config": cfg
+    })
 
 FRONTEND_DIST_DIR = os.path.join(os.path.dirname(__file__), 'frontend', 'dist')
 
@@ -73,6 +174,18 @@ def serve_frontend_assets(path):
         return send_from_directory(assets_dir, path)
     return ('Not Found', 404)
 
+@app.route('/<path:path>')
+def serve_spa_page(path):
+    # Allow API calls to pass to 404 handler if not matched
+    if path.startswith('api/'):
+        return jsonify({"success": False, "error": f"API endpoint not found: /{path}"}), 404
+    file_in_dist = os.path.join(FRONTEND_DIST_DIR, path)
+    if os.path.exists(file_in_dist) and os.path.isfile(file_in_dist):
+        return send_from_directory(FRONTEND_DIST_DIR, path)
+    if os.path.exists(os.path.join(FRONTEND_DIST_DIR, 'index.html')):
+        return send_from_directory(FRONTEND_DIST_DIR, 'index.html')
+    return render_template('index.html')
+
 # --- JOBS API ---
 
 @app.route('/api/jobs', methods=['GET'])
@@ -82,7 +195,28 @@ def api_get_jobs():
     growth_level = request.args.get('growth_level')
     min_score = request.args.get('min_score')
     sort_by = request.args.get('sort_by')
-    jobs = get_all_jobs(status=status, search=search, growth_level=growth_level, min_score=min_score, sort_by=sort_by)
+    country = request.args.get('country')
+    location = request.args.get('location')
+    # Pagination params — prevents UI freeze with 1000+ jobs
+    page = max(1, int(request.args.get('page', 1)))
+    per_page = max(1, min(250, int(request.args.get('per_page', 50))))
+    paginate = request.args.get('paginate', 'false').lower() == 'true'
+
+    if paginate:
+        total = count_jobs(status=status, search=search, growth_level=growth_level, min_score=min_score, country=country, location=location)
+        offset = (page - 1) * per_page
+        paged_jobs = get_all_jobs(status=status, search=search, growth_level=growth_level, min_score=min_score, sort_by=sort_by, country=country, location=location, limit=per_page, offset=offset)
+        return jsonify({
+            "success": True,
+            "jobs": paged_jobs,
+            "total": total,
+            "page": page,
+            "per_page": per_page,
+            "total_pages": max(1, (total + per_page - 1) // per_page),
+            "has_more": offset + len(paged_jobs) < total
+        })
+
+    jobs = get_all_jobs(status=status, search=search, growth_level=growth_level, min_score=min_score, sort_by=sort_by, country=country, location=location)
     return jsonify({"success": True, "jobs": jobs, "total": len(jobs)})
 
 @app.route('/api/jobs/deduplicate', methods=['POST'])
@@ -119,7 +253,7 @@ def api_update_status(job_id):
     update_job_status(job_id, new_status, applied_date)
     return jsonify({"success": True, "status": new_status})
 
-@app.route('/api/jobs/<job_id>', methods=['PUT'])
+@app.route('/api/jobs/<job_id>', methods=['PUT', 'PATCH'])
 def api_update_job(job_id):
     data = request.json or {}
     update_job_details(job_id, data)
@@ -147,9 +281,8 @@ def api_update_jobs_batch_status():
     status = data.get('status')
     if not job_ids or not status:
         return jsonify({"success": False, "error": "job_ids and status required"}), 400
-    for jid in job_ids:
-        update_job_status(jid, status)
-    return jsonify({"success": True, "updated_count": len(job_ids), "message": f"Updated {len(job_ids)} jobs to {status}"})
+    updated_count = update_jobs_batch_status(job_ids, status)
+    return jsonify({"success": True, "updated_count": updated_count, "message": f"Updated {updated_count} jobs to {status}"})
 
 
 @app.route('/api/stats', methods=['GET'])
@@ -537,7 +670,35 @@ def api_analyze_jd():
 @app.route('/api/ai/tailor-cv', methods=['POST'])
 def api_tailor_cv():
     data = request.json or {}
-    job_data = data.get('job_data') or {}
+    job_data = dict(data.get('job_data') or {})
+    jd_url = data.get('jd_url') or data.get('job_url') or job_data.get('url') or job_data.get('job_url')
+    job_id = data.get('job_id') or job_data.get('id')
+
+    url_validation = None
+    if jd_url and (not job_data.get('description') or len(job_data.get('description', '')) < 100):
+        url_res = fetch_and_prepare_jd_from_url(jd_url)
+        url_validation = url_res
+        if url_res.get('success') and url_res.get('is_valid_job'):
+            job_data['description'] = url_res.get('description', '')
+            if not job_data.get('title') and url_res.get('title'):
+                job_data['title'] = url_res['title']
+            if not job_data.get('company') and url_res.get('company'):
+                job_data['company'] = url_res['company']
+            if url_res.get('skills'):
+                job_data['skills'] = url_res['skills']
+
+    # Update job in DB if job_id was given
+    if job_id and job_data.get('description'):
+        try:
+            update_job_details(job_id, {
+                "description": job_data['description'],
+                "skills": job_data.get('skills', []),
+                "title": job_data.get('title', ''),
+                "company": job_data.get('company', '')
+            })
+        except Exception as e:
+            app.logger.warning(f"Could not update job {job_id} in DB: {e}")
+
     profile = get_user_profile() or {}
 
     tailored_bullets = tailor_bullet_points(profile, job_data)
@@ -547,14 +708,22 @@ def api_tailor_cv():
     job_data_with_bullets = dict(job_data)
     job_data_with_bullets['tailored_experience'] = tailored_bullets
 
-    latex_result = generate_latex_cv(profile, job_data=job_data_with_bullets)
+    output_filename = data.get('output_filename') or data.get('filename')
+    latex_result = generate_latex_cv(profile, job_data=job_data_with_bullets, output_filename=output_filename)
 
     return jsonify({
         "success": True,
         "tailored_experience": tailored_bullets,
         "outreach": outreach,
         "match": match,
-        "latex_result": latex_result
+        "latex_result": latex_result,
+        "url_validation": url_validation,
+        "prepared_job": {
+            "title": job_data.get('title'),
+            "company": job_data.get('company'),
+            "description": job_data.get('description'),
+            "skills": job_data.get('skills')
+        }
     })
 
 # --- CODER SKILL API ---
@@ -702,28 +871,65 @@ def api_profile_login():
 
 # --- LATEX APIS ---
 
+@app.route('/api/latex/compile', methods=['POST'])
+def api_compile_latex():
+    data = request.json or {}
+    tex_code = data.get('latex_code') or data.get('content') or ''
+    filename = data.get('filename') or data.get('output_filename') or 'Resume_CV.pdf'
+    if not tex_code:
+        return jsonify({"success": False, "error": "No LaTeX code provided"}), 400
+
+    from latex.pdf_compiler import compile_latex_to_pdf
+    res = compile_latex_to_pdf(tex_code, filename)
+    return jsonify({
+        "success": res.get("pdf_compiled", False),
+        "result": res
+    })
+
 @app.route('/api/latex/generate', methods=['POST'])
 def api_generate_latex():
     data = request.json or {}
     profile = data.get('profile') or get_user_profile() or {}
-    job_data = data.get('job_data')
-    
-    result = generate_latex_cv(profile, job_data=job_data)
-    return jsonify({"success": True, "result": result})
+    job_data = dict(data.get('job_data') or {})
+    jd_url = data.get('jd_url') or data.get('job_url') or job_data.get('url') or job_data.get('job_url')
+    output_filename = data.get('output_filename') or data.get('filename')
+
+    url_validation = None
+    if jd_url and (not job_data.get('description') or len(job_data.get('description', '')) < 100):
+        url_res = fetch_and_prepare_jd_from_url(jd_url)
+        url_validation = url_res
+        if url_res.get('success') and url_res.get('is_valid_job'):
+            job_data['description'] = url_res.get('description', '')
+            if not job_data.get('title') and url_res.get('title'):
+                job_data['title'] = url_res['title']
+            if not job_data.get('company') and url_res.get('company'):
+                job_data['company'] = url_res['company']
+            if url_res.get('skills'):
+                job_data['skills'] = url_res['skills']
+
+    result = generate_latex_cv(profile, job_data=job_data, output_filename=output_filename)
+    return jsonify({"success": True, "result": result, "url_validation": url_validation})
 
 @app.route('/api/latex/download/<filename>')
 def api_download_file(filename):
     safe_filename = os.path.basename(filename)
     file_path = os.path.join(OUTPUT_DIR, safe_filename)
     if os.path.exists(file_path):
-        return send_file(file_path, as_attachment=True)
+        mimetype = 'application/pdf' if safe_filename.endswith('.pdf') else None
+        return send_file(file_path, as_attachment=True, mimetype=mimetype)
     return jsonify({"success": False, "error": "File not found"}), 404
 
 @app.route('/api/latex/view/<filename>')
 def api_view_latex_file(filename):
     safe_filename = os.path.basename(filename)
     file_path = os.path.join(OUTPUT_DIR, safe_filename)
+    if not os.path.exists(file_path):
+        latex_path = os.path.join(os.path.dirname(__file__), 'latex', safe_filename)
+        if os.path.exists(latex_path):
+            file_path = latex_path
     if os.path.exists(file_path):
+        if safe_filename.endswith('.pdf'):
+            return send_file(file_path, mimetype='application/pdf')
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
                 content = f.read()
@@ -738,22 +944,39 @@ def api_view_latex_file(filename):
 def api_generate_cover_letter():
     data = request.json or {}
     job_id = data.get('job_id')
-    job_data = data.get('job_data')
+    job_data = dict(data.get('job_data') or {})
     if not job_data and job_id:
-        job_data = get_job_by_id(job_id)
+        job_data = dict(get_job_by_id(job_id) or {})
+
+    jd_url = data.get('jd_url') or data.get('job_url') or job_data.get('url') or job_data.get('job_url')
+    url_validation = None
+    if jd_url and (not job_data.get('description') or len(job_data.get('description', '')) < 100):
+        url_res = fetch_and_prepare_jd_from_url(jd_url)
+        url_validation = url_res
+        if url_res.get('success') and url_res.get('is_valid_job'):
+            job_data['description'] = url_res.get('description', '')
+            if not job_data.get('title') and url_res.get('title'):
+                job_data['title'] = url_res['title']
+            if not job_data.get('company') and url_res.get('company'):
+                job_data['company'] = url_res['company']
+            if url_res.get('skills'):
+                job_data['skills'] = url_res['skills']
+
     recipient_info = data.get('recipient_info')
     paragraphs = data.get('paragraphs')
     profile = data.get('profile') or get_user_profile() or {}
+    output_filename = data.get('output_filename')
 
-    result = generate_cover_letter(profile, job_data=job_data, recipient_info=recipient_info, paragraphs=paragraphs)
-    return jsonify({"success": True, "result": result})
+    result = generate_cover_letter(profile, job_data=job_data, recipient_info=recipient_info, paragraphs=paragraphs, output_filename=output_filename)
+    return jsonify({"success": True, "result": result, "url_validation": url_validation})
 
 @app.route('/api/cover-letter/download/<filename>')
 def api_download_cover_letter(filename):
     safe_filename = os.path.basename(filename)
     file_path = os.path.join(OUTPUT_DIR, safe_filename)
     if os.path.exists(file_path):
-        return send_file(file_path, as_attachment=True)
+        mimetype = 'application/pdf' if safe_filename.endswith('.pdf') else None
+        return send_file(file_path, as_attachment=True, mimetype=mimetype)
     return jsonify({"success": False, "error": "File not found"}), 404
 
 @app.route('/api/cover-letter/view/<filename>')
@@ -761,6 +984,8 @@ def api_view_cover_letter(filename):
     safe_filename = os.path.basename(filename)
     file_path = os.path.join(OUTPUT_DIR, safe_filename)
     if os.path.exists(file_path):
+        if safe_filename.endswith('.pdf'):
+            return send_file(file_path, mimetype='application/pdf')
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
                 content = f.read()
@@ -768,6 +993,64 @@ def api_view_cover_letter(filename):
         except Exception as e:
             return jsonify({"success": False, "error": str(e)}), 500
     return jsonify({"success": False, "error": "File not found"}), 404
+
+# --- PDF & JOB VALIDATION APIS ---
+
+@app.route('/api/pdf/download/<filename>')
+def api_download_pdf(filename):
+    safe_filename = os.path.basename(filename)
+    if not safe_filename.endswith('.pdf'):
+        safe_filename += '.pdf'
+    file_path = os.path.join(OUTPUT_DIR, safe_filename)
+    if os.path.exists(file_path):
+        return send_file(file_path, as_attachment=True, mimetype='application/pdf')
+    return jsonify({"success": False, "error": f"PDF {safe_filename} not found"}), 404
+
+@app.route('/api/pdf/view/<filename>')
+def api_view_pdf(filename):
+    safe_filename = os.path.basename(filename)
+    if not safe_filename.endswith('.pdf'):
+        safe_filename += '.pdf'
+    file_path = os.path.join(OUTPUT_DIR, safe_filename)
+    if os.path.exists(file_path):
+        return send_file(file_path, mimetype='application/pdf')
+    return jsonify({"success": False, "error": f"PDF {safe_filename} not found"}), 404
+
+@app.route('/api/jobs/validate-url', methods=['POST'])
+def api_validate_job_url():
+    data = request.json or {}
+    url = data.get('url', '').strip()
+    if not url:
+        return jsonify({"success": False, "is_valid_job": False, "error": "URL parameter is required"}), 400
+
+    result = fetch_and_prepare_jd_from_url(url)
+    return jsonify(result)
+
+@app.route('/api/jobs/prepare-jd', methods=['POST'])
+def api_prepare_jd():
+    data = request.json or {}
+    url = data.get('url', '').strip()
+    text = data.get('text', '').strip()
+    title = data.get('title', '')
+    company = data.get('company', '')
+
+    if url:
+        result = fetch_and_prepare_jd_from_url(url)
+        return jsonify(result)
+    elif text:
+        structured = prepare_structured_jd(text, title=title, company=company)
+        from ai.jd_analyzer import extract_skills_heuristic
+        skills = extract_skills_heuristic(structured)
+        return jsonify({
+            "success": True,
+            "is_valid_job": True,
+            "description": structured,
+            "skills": skills,
+            "title": title,
+            "company": company
+        })
+    else:
+        return jsonify({"success": False, "error": "Either url or text is required"}), 400
 
 # --- SHEETS API ---
 
@@ -782,8 +1065,19 @@ def api_sync_sheets():
 @app.route('/api/settings', methods=['POST'])
 def api_save_settings():
     data = request.json or {}
-    gemini_key = data.get('gemini_api_key')
-    sheet_name = data.get('google_sheet_name')
+
+    # Map of API keys to env var names (never accept raw session cookies via API)
+    env_var_map = {
+        'gemini_api_key': 'GEMINI_API_KEY',
+        'google_sheet_name': 'GOOGLE_SHEET_NAME',
+        'smtp_host': 'SMTP_HOST',
+        'smtp_port': 'SMTP_PORT',
+        'smtp_user': 'SMTP_USER',
+        'smtp_password': 'SMTP_PASSWORD',
+        'smtp_from_name': 'SMTP_FROM_NAME',
+        'openai_api_key': 'OPENAI_API_KEY',
+        'anthropic_api_key': 'ANTHROPIC_API_KEY',
+    }
 
     env_path = os.path.join(os.path.dirname(__file__), '.env')
     env_content = ""
@@ -791,24 +1085,76 @@ def api_save_settings():
         with open(env_path, 'r', encoding='utf-8') as f:
             env_content = f.read()
 
-    if gemini_key is not None:
-        os.environ['GEMINI_API_KEY'] = gemini_key
-        if 'GEMINI_API_KEY=' in env_content:
-            env_content = re.sub(r'GEMINI_API_KEY=.*', f'GEMINI_API_KEY={gemini_key}', env_content)
+    updated_keys = []
+    for field_name, env_var in env_var_map.items():
+        value = data.get(field_name)
+        if value is None:
+            continue
+        raw_val = str(value)
+        if any(ch in raw_val for ch in ('\r', '\n', '\x00')):
+            return jsonify({"success": False, "error": f"Invalid control characters in setting '{field_name}'."}), 400
+        value = raw_val.strip()
+        os.environ[env_var] = value
+        pattern = re.compile(rf'^{re.escape(env_var)}=.*$', re.MULTILINE)
+        if pattern.search(env_content):
+            env_content = pattern.sub(lambda _m: f'{env_var}={value}', env_content)
         else:
-            env_content += f"\nGEMINI_API_KEY={gemini_key}\n"
-
-    if sheet_name is not None:
-        os.environ['GOOGLE_SHEET_NAME'] = sheet_name
-        if 'GOOGLE_SHEET_NAME=' in env_content:
-            env_content = re.sub(r'GOOGLE_SHEET_NAME=.*', f'GOOGLE_SHEET_NAME={sheet_name}', env_content)
-        else:
-            env_content += f"\nGOOGLE_SHEET_NAME={sheet_name}\n"
+            env_content += f"\n{env_var}={value}\n"
+        updated_keys.append(env_var)
 
     with open(env_path, 'w', encoding='utf-8') as f:
         f.write(env_content)
 
-    return jsonify({"success": True, "message": "Settings updated successfully"})
+    return jsonify({
+        "success": True,
+        "message": "Settings updated successfully",
+        "updated_keys": updated_keys
+    })
+
+
+@app.route('/api/scraper/health', methods=['GET'])
+def api_scraper_health():
+    """Tests each scraper source and returns connectivity status."""
+    from scraper.mcp_server import fetch_greenhouse_jobs, fetch_lever_jobs
+    import requests as req_lib
+    import time
+
+    results = {}
+
+    # Test Greenhouse API
+    try:
+        start = time.time()
+        jobs = fetch_greenhouse_jobs("stripe")
+        results["greenhouse"] = {"status": "ok", "latency_ms": int((time.time()-start)*1000), "sample_jobs": len(jobs)}
+    except Exception as e:
+        results["greenhouse"] = {"status": "error", "error": str(e)}
+
+    # Test Lever API
+    try:
+        start = time.time()
+        jobs = fetch_lever_jobs("automattic")
+        results["lever"] = {"status": "ok", "latency_ms": int((time.time()-start)*1000), "sample_jobs": len(jobs)}
+    except Exception as e:
+        results["lever"] = {"status": "error", "error": str(e)}
+
+    # Test LinkedIn guest API
+    try:
+        start = time.time()
+        r = req_lib.get("https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=python&start=0", timeout=6)
+        results["linkedin"] = {"status": "ok" if r.status_code == 200 else "blocked", "http_code": r.status_code, "latency_ms": int((time.time()-start)*1000)}
+    except Exception as e:
+        results["linkedin"] = {"status": "error", "error": str(e)}
+
+    # Test DuckDuckGo search
+    try:
+        start = time.time()
+        r = req_lib.post("https://html.duckduckgo.com/html/", data={"q": "python developer"}, timeout=6)
+        results["duckduckgo"] = {"status": "ok" if r.status_code == 200 else "blocked", "http_code": r.status_code, "latency_ms": int((time.time()-start)*1000)}
+    except Exception as e:
+        results["duckduckgo"] = {"status": "error", "error": str(e)}
+
+    overall = "healthy" if all(v.get("status") == "ok" for v in results.values()) else "degraded"
+    return jsonify({"success": True, "overall": overall, "sources": results})
 
 # --- AUTONOMOUS AGENT & LOCAL MODEL APIS ---
 
@@ -857,13 +1203,18 @@ def api_agent_run():
     data = request.json or {}
     agent = get_global_agent()
     result = agent.start_mission(data)
-    return jsonify(result)
+    status_code = 200 if result.get("success") else 409
+    return jsonify(result), status_code
 
 @app.route('/api/agent/status', methods=['GET'])
 def api_agent_status():
     agent = get_global_agent()
     status = agent.get_status()
-    return jsonify({"success": True, "status": status, "agent": status})
+    res = dict(status)
+    res["success"] = True
+    res["status"] = status
+    res["agent"] = status
+    return jsonify(res)
 
 @app.route('/api/agent/stop', methods=['POST'])
 def api_agent_stop():
@@ -954,7 +1305,11 @@ def api_send_email():
 
     attachment_path = None
     if attachment_name:
-        candidate_path = os.path.join(OUTPUT_DIR, attachment_name)
+        safe_name = os.path.basename(attachment_name)
+        output_root = os.path.realpath(OUTPUT_DIR)
+        candidate_path = os.path.realpath(os.path.join(output_root, safe_name))
+        if safe_name != attachment_name or not candidate_path.startswith(output_root + os.sep):
+            return jsonify({"success": False, "message": "Invalid attachment filename."}), 400
         if os.path.exists(candidate_path):
             attachment_path = candidate_path
 
@@ -1020,8 +1375,199 @@ def api_agent_train_status():
     prof = load_training_profile()
     return jsonify({"success": True, "training_profile": prof})
 
+# --- HUMAN APPROVAL SNAPSHOTS, ANALYTICS & DB BACKUP ---
+
+@app.route('/api/approval/prepare/<job_id>', methods=['POST'])
+def api_approval_prepare(job_id):
+    from browser_agent.application_assistant import prepare_application_for_review
+    data = request.json or {}
+    res = prepare_application_for_review(
+        job_id=job_id,
+        form_fields=data.get('form_fields'),
+        resume_path=data.get('resume_path', ''),
+        cover_letter_path=data.get('cover_letter_path', ''),
+        destination_url=data.get('destination_url'),
+    )
+    return jsonify(res), (200 if res.get('success') else 404)
+
+@app.route('/api/approval/<job_id>', methods=['GET'])
+def api_approval_get(job_id):
+    from browser_agent.approval_manager import get_snapshot
+    snap = get_snapshot(job_id)
+    if not snap:
+        return jsonify({"success": False, "error": "Snapshot not found."}), 404
+    return jsonify({"success": True, "snapshot": snap})
+
+@app.route('/api/approval/approve/<job_id>', methods=['POST'])
+def api_approval_approve(job_id):
+    from browser_agent.approval_manager import approve_snapshot
+    data = request.json or {}
+    res = approve_snapshot(job_id, expected_hash=data.get('snapshot_hash'))
+    return jsonify(res), (200 if res.get('success') else 409)
+
+@app.route('/api/approval/confirm-submit/<job_id>', methods=['POST'])
+def api_approval_confirm_submit(job_id):
+    from browser_agent.approval_manager import confirm_user_submission
+    data = request.json or {}
+    res = confirm_user_submission(
+        job_id,
+        proof_text=data.get('proof_text', 'Confirmed by user'),
+        verified=bool(data.get('verified', False)),
+    )
+    return jsonify(res), (200 if res.get('success') else 403)
+
+@app.route('/api/analytics/overview', methods=['GET'])
+def api_analytics_overview():
+    from sheets.local_db import get_analytics_overview
+    return jsonify({"success": True, "analytics": get_analytics_overview()})
+
+@app.route('/api/db/backup', methods=['POST'])
+def api_db_backup():
+    from sheets.local_db import backup_database
+    path = backup_database()
+    return jsonify({"success": True, "backup_filename": os.path.basename(path)})
+
+@app.route('/api/agent/runs/latest', methods=['GET'])
+def api_agent_runs_latest():
+    from sheets.local_db import get_latest_agent_run
+    run = get_latest_agent_run(request.args.get('run_type'))
+    return jsonify({"success": True, "run": run})
+
+_browser_controller = None
+_browser_manager = None
+_browser_executor = None
+
+def _get_browser_executor():
+    global _browser_executor
+    if _browser_executor is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _browser_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="playwright-worker")
+    return _browser_executor
+
+def _get_browser_controller():
+    global _browser_controller
+    if _browser_controller is None:
+        from browser_agent.browser_controller import BrowserController
+        _browser_controller = BrowserController()
+    return _browser_controller
+
+def _get_browser_manager():
+    global _browser_manager
+    if _browser_manager is None:
+        from browser_agent.browser_manager import BrowserManager
+        _browser_manager = BrowserManager(headless=False)
+    return _browser_manager
+
+@app.route('/api/browser-agent/status', methods=['GET'])
+def api_browser_agent_status():
+    from browser_agent.job_search_agent import ALL_ADAPTERS
+    ctrl = _get_browser_controller()
+    mgr = _get_browser_manager()
+    st = dict(ctrl.status)
+    st["playwright_installed"] = mgr.is_playwright_available()
+    st["paused"] = ctrl.paused
+    st["adapters"] = [a.platform_name for a in ALL_ADAPTERS]
+    return jsonify({"success": True, "status": st})
+
+@app.route('/api/browser-agent/launch', methods=['POST'])
+def api_browser_agent_launch():
+    import threading
+    data = request.json or {}
+    target_url = (data.get('url') or 'https://www.linkedin.com/jobs/').strip()
+    ctrl = _get_browser_controller()
+    mgr = _get_browser_manager()
+    if not mgr.is_playwright_available():
+        return jsonify({
+            "success": False,
+            "error": "Playwright is not installed. Run: pip install playwright && playwright install chromium"
+        }), 400
+
+    def _run_browser():
+        try:
+            with ctrl.lock:
+                ctrl.stop_requested = False
+                ctrl.paused = False
+                ctrl.status["connected"] = True
+                ctrl.status["activity"] = f"Opening {target_url}..."
+                ctrl.status["query"] = target_url
+            page = mgr.new_page()
+            nav = ctrl.navigate_with_retry(page, target_url)
+            with ctrl.lock:
+                if nav.get("ok"):
+                    ctrl.status["activity"] = f"Viewing {page.url}"
+                elif nav.get("gate"):
+                    ctrl.status["activity"] = nav["gate"]["action_required"]
+        except Exception as exc:
+            with ctrl.lock:
+                ctrl.status["errors"].append(str(exc))
+                ctrl.status["activity"] = f"Error: {exc}"
+
+    _get_browser_executor().submit(_run_browser)
+    return jsonify({"success": True, "message": f"Launching visible browser for {target_url}"})
+
+@app.route('/api/browser-agent/pause', methods=['POST'])
+def api_browser_agent_pause():
+    _get_browser_controller().pause()
+    return jsonify({"success": True, "message": "Browser agent paused."})
+
+@app.route('/api/browser-agent/resume', methods=['POST'])
+def api_browser_agent_resume():
+    _get_browser_controller().resume()
+    return jsonify({"success": True, "message": "Browser agent resumed."})
+
+@app.route('/api/browser-agent/stop', methods=['POST'])
+def api_browser_agent_stop():
+    ctrl = _get_browser_controller()
+    mgr = _get_browser_manager()
+    ctrl.stop()
+
+    def _close_browser():
+        mgr.stop()
+        with ctrl.lock:
+            ctrl.status["connected"] = False
+            ctrl.status["activity"] = "Stopped"
+
+    _get_browser_executor().submit(_close_browser)
+    return jsonify({"success": True, "message": "Browser agent stop requested."})
+
+@app.route('/api/browser-agent/fill/<job_id>', methods=['POST'])
+def api_browser_agent_fill(job_id):
+    from browser_agent.approval_manager import verify_approval_before_submit
+    from browser_agent.application_assistant import fill_approved_form_on_page
+    ok, msg = verify_approval_before_submit(job_id)
+    if not ok:
+        return jsonify({"success": False, "error": msg}), 403
+    ctrl = _get_browser_controller()
+    mgr = _get_browser_manager()
+    if not mgr.is_playwright_available():
+        return jsonify({"success": False, "error": "Playwright is not installed."}), 400
+
+    def _fill():
+        ctx = mgr.start()
+        pages = ctx.pages
+        if not pages:
+            return {"success": False, "error": "No open browser tab. Launch a job URL first."}
+        res = fill_approved_form_on_page(pages[-1], job_id)
+        with ctrl.lock:
+            ctrl.status["activity"] = f"Prepared {len(res.get('filled_fields', []))} fields (awaiting your Submit click)"
+        return res
+
+    fut = _get_browser_executor().submit(_fill)
+    result = fut.result(timeout=20)
+    return jsonify(result), (200 if result.get("success") else 400)
+
 if __name__ == '__main__':
     port = int(os.getenv("PORT", 5000))
-    print(f"Starting Job Finder & CV Creator Dashboard on http://localhost:{port}")
-    app.run(host='0.0.0.0', port=port, debug=True)
+    use_dev = os.getenv("FLASK_ENV", "").lower() == "development" or os.getenv("FLASK_DEBUG", "0") == "1"
+    if not use_dev:
+        try:
+            from waitress import serve
+            print(f"🚀 Serving JobPulse AI with Waitress WSGI (Multi-Threaded Production Server, 12 workers) on http://0.0.0.0:{port}")
+            serve(app, host='0.0.0.0', port=port, threads=12, channel_timeout=120)
+        except Exception as e:
+            print(f"⚠️ Waitress launch notice: {e}, falling back to Flask threaded server...")
+            app.run(host='0.0.0.0', port=port, threaded=True)
+    else:
+        print(f"Starting Job Finder & CV Creator Dashboard in debug mode on http://localhost:{port}")
+        app.run(host='0.0.0.0', port=port, debug=True)
 

@@ -1,4 +1,4 @@
-import React from 'react'
+﻿import React from 'react'
 import {
   Box,
   Flex,
@@ -17,6 +17,7 @@ import {
   DrawerCloseButton,
   DrawerHeader,
   DrawerBody,
+  useColorModeValue,
 } from '@chakra-ui/react'
 import {
   FiCpu,
@@ -39,35 +40,36 @@ import {
 
 export const navWorkspaces = [
   {
-    group: 'Operations',
+    group: 'Automation',
     items: [
-      { id: 'agent', label: 'Autonomous Agent', icon: FiCpu, isSpecial: true },
+      { id: 'agent', label: 'Autonomous Agent', icon: FiCpu, isSpecial: true, tag: 'AI' },
+      { id: 'browser', label: 'Browser Agent', icon: FiGlobe, isNew: true },
       { id: 'pipeline', label: 'Pipeline Tracker', icon: FiList },
     ]
   },
   {
-    group: 'Market Recon',
+    group: 'Discovery',
     items: [
-      { id: 'discovery', label: 'Discovery', icon: FiCompass },
-      { id: 'companies', label: 'Company Sites', icon: FiBriefcase },
-      { id: 'intel', label: 'Company Intel', icon: FiGlobe, isNew: true },
+      { id: 'discovery', label: 'Job Discovery', icon: FiCompass },
+      { id: 'companies', label: 'Company Portals', icon: FiBriefcase },
+      { id: 'intel', label: 'Company Research', icon: FiGlobe, isNew: true },
     ]
   },
   {
-    group: 'Studio',
+    group: 'Documents & Prep',
     items: [
-      { id: 'latex', label: 'LaTeX CV Studio', icon: FiFileText },
-      { id: 'coverletter', label: 'Cover Letter', icon: FiMail },
+      { id: 'latex', label: 'LaTeX CV Studio', icon: FiFileText, tag: 'ATS' },
+      { id: 'coverletter', label: 'Cover Letters', icon: FiMail },
       { id: 'prep', label: 'Interview Prep', icon: FiAward, isNew: true },
-      { id: 'ai', label: 'AI JD Inspector', icon: FiZap },
+      { id: 'ai', label: 'JD Analyzer', icon: FiZap },
     ]
   },
   {
-    group: 'Candidate & System',
+    group: 'Account & Outreach',
     items: [
       { id: 'profile', label: 'Candidate Profile', icon: FiUser, isNew: true },
-      { id: 'contacts', label: 'People & Referrals', icon: FiUsers },
-      { id: 'settings', label: 'System Settings', icon: FiSliders },
+      { id: 'contacts', label: 'HR Contacts', icon: FiUsers },
+      { id: 'settings', label: 'Settings', icon: FiSliders },
     ]
   }
 ]
@@ -84,6 +86,15 @@ export default function Sidebar({
     setIsCollapsed(!isCollapsed)
   }
 
+  // Color mode dynamic values
+  const sidebarBg = useColorModeValue('#FFFFFF', 'rgba(10, 13, 20, 0.98)')
+  const sidebarBorder = useColorModeValue('rgba(37, 99, 235, 0.08)', 'rgba(37, 99, 235, 0.08)')
+  const inactiveNavBg = useColorModeValue('rgba(37, 99, 235, 0.08)', 'rgba(16, 20, 38, 0.6)')
+  const inactiveNavColor = useColorModeValue('#2D3748', 'gray.300')
+  const inactiveNavBorder = useColorModeValue('rgba(37, 99, 235, 0.08)', 'rgba(37, 99, 235, 0.08)')
+  const groupTextColor = useColorModeValue('#2563EB', '#374151')
+  const logoHeadingColor = useColorModeValue('#0E121E', '#111827')
+
   // Sidebar content markup shared between desktop sidebar & mobile drawer
   const renderNavContent = (collapsed = false) => (
     <VStack spacing={5} align="stretch" py={3}>
@@ -91,11 +102,10 @@ export default function Sidebar({
         <Box key={wIdx}>
           {!collapsed && (
             <Text
-              fontSize="3xs"
-              fontWeight="700"
-              textTransform="uppercase"
+              fontSize="xs"
+              fontFamily="pixel"
               letterSpacing="0.08em"
-              color="gray.500"
+              color={groupTextColor}
               mb={2}
               px={3}
             >
@@ -109,55 +119,53 @@ export default function Sidebar({
               const IconComponent = item.icon
 
               const buttonElement = (
-                <Flex
+                <Box
+                  as="a"
+                  href={`#/${item.id}`}
                   key={item.id}
-                  align="center"
-                  justify={collapsed ? 'center' : 'space-between'}
-                  px={collapsed ? 2 : 3}
-                  py={2.5}
-                  borderRadius="lg"
-                  bg={
-                    isActive
-                      ? item.isSpecial
-                        ? 'linear-gradient(135deg, rgba(82, 95, 225, 0.28) 0%, rgba(248, 111, 3, 0.22) 100%)'
-                        : 'rgba(82, 95, 225, 0.18)'
-                      : 'transparent'
-                  }
-                  border="1px solid"
-                  borderColor={
-                    isActive
-                      ? item.isSpecial
-                        ? '#F86F03'
-                        : '#525FE1'
-                      : 'transparent'
-                  }
-                  color={isActive ? '#FFF6F4' : 'gray.400'}
-                  cursor="pointer"
-                  transition="all 0.15s ease"
-                  _hover={{
-                    bg: isActive ? undefined : 'rgba(255, 246, 244, 0.05)',
-                    color: '#FFF6F4',
-                  }}
-                  onClick={() => {
-                    setActiveTab(item.id)
-                    if (onMobileClose) onMobileClose()
+                  display="block"
+                  textDecoration="none"
+                  _hover={{ textDecoration: 'none' }}
+                  onClick={(e) => {
+                    // If left click without modifier keys, handle in SPA
+                    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+                      e.preventDefault()
+                      setActiveTab(item.id)
+                      if (onMobileClose) onMobileClose()
+                    }
                   }}
                 >
+                  <Flex
+                    align="center"
+                    justify={collapsed ? 'center' : 'space-between'}
+                    px={collapsed ? 2 : 3}
+                    py={2}
+                    borderRadius="lg"
+                    bg={isActive ? 'blue.50' : 'transparent'}
+                    border="1px solid"
+                    borderColor={isActive ? 'blue.200' : 'transparent'}
+                    color={isActive ? 'blue.700' : 'gray.700'}
+                    cursor="pointer"
+                    transition="all 0.15s ease"
+                    _hover={{
+                      bg: isActive ? 'blue.50' : 'gray.50',
+                      color: isActive ? 'blue.700' : 'gray.900',
+                    }}
+                  >
                   <HStack spacing={collapsed ? 0 : 3} justify={collapsed ? 'center' : 'flex-start'} w="full">
                     <Box
                       fontSize={collapsed ? 'lg' : 'md'}
-                      color={
-                        isActive
-                          ? item.isSpecial
-                            ? '#FFA41B'
-                            : '#525FE1'
-                          : 'inherit'
-                      }
+                      color={isActive ? 'blue.600' : 'gray.500'}
                     >
                       <IconComponent />
                     </Box>
                     {!collapsed && (
-                      <Text fontSize="xs" fontWeight={isActive ? '700' : '500'} isTruncated>
+                      <Text
+                        fontSize="sm"
+                        fontWeight={isActive ? '600' : '500'}
+                        color={isActive ? 'blue.700' : 'gray.700'}
+                        isTruncated
+                      >
                         {item.label}
                       </Text>
                     )}
@@ -165,34 +173,39 @@ export default function Sidebar({
 
                   {!collapsed && (
                     <HStack spacing={1}>
-                      {item.isNew && (
+                      {item.tag && (
                         <Badge
-                          bg="rgba(248, 111, 3, 0.18)"
-                          color="#F86F03"
-                          border="1px solid rgba(248, 111, 3, 0.4)"
-                          fontSize="3xs"
+                          bg="blue.50"
+                          color="blue.700"
+                          border="1px solid"
+                          borderColor="blue.200"
+                          fontSize="xs"
                           px={1.5}
-                          borderRadius="xs"
+                          py={0.5}
+                          borderRadius="md"
                         >
-                          NEW
+                          {item.tag}
                         </Badge>
                       )}
-                      {item.isSpecial && (
+                      {item.isNew && (
                         <Badge
-                          bg="rgba(82, 95, 225, 0.22)"
-                          color="#8f98f3"
-                          border="1px solid rgba(82, 95, 225, 0.4)"
-                          fontSize="3xs"
+                          bg="green.50"
+                          color="green.700"
+                          border="1px solid"
+                          borderColor="green.200"
+                          fontSize="xs"
                           px={1.5}
-                          borderRadius="xs"
+                          py={0.5}
+                          borderRadius="md"
                         >
-                          AI
+                          NEW
                         </Badge>
                       )}
                     </HStack>
                   )}
                 </Flex>
-              )
+              </Box>
+            )
 
               if (collapsed) {
                 return (
@@ -219,8 +232,9 @@ export default function Sidebar({
         flexDirection="column"
         w={isCollapsed ? '68px' : '250px'}
         minH="100vh"
-        bg="rgba(10, 13, 20, 0.98)"
-        borderRight="1px solid rgba(255, 255, 255, 0.07)"
+        bg={sidebarBg}
+        borderRight="2px solid"
+        borderColor={sidebarBorder}
         transition="width 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
         position="sticky"
         top="0"
@@ -232,28 +246,31 @@ export default function Sidebar({
           align="center"
           justify={isCollapsed ? 'center' : 'space-between'}
           px={isCollapsed ? 2 : 4}
-          borderBottom="1px solid rgba(255, 255, 255, 0.06)"
+          borderBottom="2px solid"
+          borderColor={sidebarBorder}
         >
           {!isCollapsed && (
             <Flex align="center" gap={2.5} cursor="pointer" onClick={() => setActiveTab('agent')}>
               <Flex
-                w="30px"
-                h="30px"
+                w="32px"
+                h="32px"
                 align="center"
                 justify="center"
                 borderRadius="lg"
-                bgGradient="linear(to-br, #525FE1 0%, #F86F03 100%)"
-                boxShadow="0 2px 10px rgba(82, 95, 225, 0.45)"
-                color="#FFF6F4"
+                bg="#2563EB"
+                color="white"
                 fontSize="sm"
-                fontWeight="bold"
+                fontWeight="700"
               >
-                ⚡
+                JP
               </Flex>
               <Box>
-                <Heading size="xs" color="#FFF6F4" fontWeight="800">
+                <Heading size="xs" color="gray.900" fontWeight="700">
                   JobPulse AI
                 </Heading>
+                <Text fontSize="xs" color="#4B5563">
+                  Career Automation
+                </Text>
               </Box>
             </Flex>
           )}
@@ -262,8 +279,8 @@ export default function Sidebar({
           <IconButton
             size="xs"
             variant="ghost"
-            color="gray.400"
-            _hover={{ color: '#FFF6F4', bg: 'whiteAlpha.100' }}
+            color="#4B5563"
+            _hover={{ color: '#111827', bg: 'rgba(37, 99, 235, 0.08)' }}
             icon={isCollapsed ? <FiMenu /> : <FiChevronLeft />}
             aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
             onClick={toggleCollapse}
@@ -276,17 +293,17 @@ export default function Sidebar({
         </Box>
 
         {/* Sidebar Footer */}
-        <Box p={3} borderTop="1px solid rgba(255, 246, 244, 0.06)">
+        <Box p={3} borderTop="1px solid" borderColor="#E5E7EB">
           {!isCollapsed ? (
-            <Flex align="center" justify="space-between" fontSize="3xs" color="gray.500">
-              <Text>v2.5 Pro Studio</Text>
-              <Badge bg="rgba(255, 164, 27, 0.15)" color="#FFA41B" border="1px solid rgba(255, 164, 27, 0.35)" fontSize="3xs">
-                Retro-Happy
+            <Flex align="center" justify="space-between" fontSize="xs">
+              <Text color="#4B5563" fontWeight="500">Local-First</Text>
+              <Badge bg="green.50" color="green.700" border="1px solid" borderColor="green.200" fontSize="xs">
+                Ready
               </Badge>
             </Flex>
           ) : (
             <Flex justify="center">
-              <Box w="6px" h="6px" borderRadius="full" bg="#F86F03" boxShadow="0 0 6px #F86F03" />
+              <Box w="8px" h="8px" borderRadius="full" bg="green.500" />
             </Flex>
           )}
         </Box>
@@ -294,10 +311,10 @@ export default function Sidebar({
 
       {/* --- MOBILE DRAWER (For Phones <768px) --- */}
       <Drawer isOpen={isMobileOpen} placement="left" onClose={onMobileClose}>
-        <DrawerOverlay backdropFilter="blur(12px)" bg="blackAlpha.700" />
-        <DrawerContent bg="#0f131d" borderRight="1px solid rgba(255, 246, 244, 0.08)" color="#FFF6F4">
-          <DrawerCloseButton color="gray.400" />
-          <DrawerHeader pt={6} pb={3} borderBottom="1px solid rgba(255, 246, 244, 0.06)">
+        <DrawerOverlay backdropFilter="blur(8px)" bg="blackAlpha.400" />
+        <DrawerContent bg="white" borderRight="1px solid" borderColor="#E5E7EB" color="#111827">
+          <DrawerCloseButton color="#4B5563" />
+          <DrawerHeader pt={6} pb={3} borderBottom="1px solid" borderColor="#E5E7EB">
             <HStack spacing={2.5}>
               <Flex
                 w="32px"
@@ -305,17 +322,16 @@ export default function Sidebar({
                 align="center"
                 justify="center"
                 borderRadius="lg"
-                bgGradient="linear(to-br, #525FE1 0%, #F86F03 100%)"
-                boxShadow="0 2px 10px rgba(82, 95, 225, 0.45)"
-                color="#FFF6F4"
+                bg="#2563EB"
+                color="white"
                 fontSize="sm"
-                fontWeight="bold"
+                fontWeight="700"
               >
-                ⚡
+                JP
               </Flex>
               <Box>
-                <Heading size="xs" color="#FFF6F4" fontWeight="800">JobPulse AI</Heading>
-                <Text fontSize="3xs" color="gray.400">Navigation Workspace</Text>
+                <Heading size="xs" color="#111827" fontWeight="700">JobPulse AI</Heading>
+                <Text fontSize="xs" color="#4B5563">Career Automation</Text>
               </Box>
             </HStack>
           </DrawerHeader>

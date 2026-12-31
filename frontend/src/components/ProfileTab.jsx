@@ -31,7 +31,6 @@ import {
   AccordionButton,
   AccordionPanel,
   AccordionIcon,
-  Tooltip,
   Select,
 } from '@chakra-ui/react'
 import {
@@ -42,15 +41,11 @@ import {
   FiMapPin,
   FiLinkedin,
   FiGithub,
-  FiGlobe,
   FiBriefcase,
   FiPlus,
   FiTrash2,
   FiZap,
-  FiTrendingUp,
-  FiCpu,
   FiFileText,
-  FiCheckCircle,
   FiRefreshCw,
   FiTarget,
 } from 'react-icons/fi'
@@ -66,7 +61,7 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
   // Candidate Profile State
   const [profile, setProfile] = useState({
     name: '',
-    title: '',
+    title: 'Software Engineer',
     email: '',
     phone: '',
     location: '',
@@ -74,18 +69,13 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
     github: '',
     portfolio: '',
     summary: '',
-    target_roles: [],
-    target_locations: 'Bengaluru, India; Remote; San Francisco, CA',
-    target_seniority: 'Senior / Staff',
+    target_roles: ['AI Engineer', 'Data Scientist', 'Python Developer', 'Machine Learning Engineer', 'Data Analyst'],
+    target_locations: 'Bengaluru, India; Berlin, Germany; Remote',
+    target_seniority: '',
     education: [],
     experience: [],
     projects: [],
-    skills: {
-      Languages: [],
-      'Frameworks & Libraries': [],
-      'Cloud & DevOps': [],
-      'Databases & Tools': [],
-    },
+    skills: {},
     certifications: [],
   })
 
@@ -126,8 +116,8 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
       const res = await api.saveProfile(profile)
       if (res.success) {
         toast({
-          title: 'Candidate Profile Saved!',
-          description: 'AI Persona & pipeline growth match scores updated.',
+          title: 'Candidate STATS SAVED TO Config!',
+          description: 'AI Persona & Job match algorithms updated.',
           status: 'success',
           duration: 3000,
           isClosable: true,
@@ -172,8 +162,8 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
           },
         }))
         toast({
-          title: 'Resume Analyzed Successfully!',
-          description: `Extracted profile details and ${Object.values(p.skills || {}).flat().length} key technical skills.`,
+          title: 'RESUME SCROLL DECRYPTED!',
+          description: `Extracted character stats and ${Object.values(p.skills || {}).flat().length} key abilities.`,
           status: 'success',
           duration: 3500,
         })
@@ -216,11 +206,11 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
   // Experience helpers
   const handleAddExperience = () => {
     const newExp = {
-      company: 'New Company Inc.',
-      role: 'Senior Engineer',
-      location: 'Remote',
+      company: 'New Company / Company Inc.',
+      role: 'Backend Engineer',
+      location: 'Bengaluru / Remote',
       dates: '2023 - Present',
-      bullets: ['Spearheaded engineering initiatives improving system throughput by 30%.'],
+      bullets: ['Architected scalable API microservices improving throughput by 40%.'],
     }
     setProfile({
       ...profile,
@@ -242,151 +232,163 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
   const persona = profile.persona || {}
 
   return (
-    <Box maxW="1500px" mx="auto" pb={12}>
-      {/* Header Banner */}
-      <Flex justify="space-between" align={{ base: 'flex-start', sm: 'center' }} direction={{ base: 'column', sm: 'row' }} gap={4} mb={6}>
-        <Box>
-          <HStack spacing={3} align="center" mb={1}>
-            <Heading size="md" color="#FFF6F4" fontWeight="800" letterSpacing="-0.02em">
-              Candidate Profile & AI Persona
-            </Heading>
-            <Badge bg="rgba(82, 95, 225, 0.22)" color="#8f98f3" border="1px solid rgba(82, 95, 225, 0.4)" fontSize="3xs" px={2} py={0.5} borderRadius="sm">
-              EXECUTIVE BLUEPRINT
-            </Badge>
+    <Box maxW="1500px" mx="auto" pb={12} py={2}>
+      {/* Retro Arcade Marquee Banner */}
+      <Box
+        className="arcade-card"
+        mb={6}
+        p={5}
+        bg="white"
+        border="1px solid" borderColor="gray.200"
+        boxShadow="xs"
+      >
+        <Flex justify="space-between" align={{ base: 'flex-start', sm: 'center' }} direction={{ base: 'column', sm: 'row' }} gap={4}>
+          <Box>
+            <HStack spacing={2.5} align="center" mb={1} wrap="wrap">
+              <Text fontSize="md" color="#111827">
+                Candidate CHARACTER SHEET // {profile.name || 'DIVESH S'} (LVL 99)
+              </Text>
+              <Badge bg="#374151" color="#090C17" fontSize="xs" px={2} py={0.5}>
+                [P1 READY]
+              </Badge>
+              <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2} py={0.5}>
+                [₹9 LPA+ TARGET]
+              </Badge>
+            </HStack>
+            <Text fontSize="xs" color="gray.700">
+              Configure your core Candidate attributes, target company brackets, and tech skill inventory. All autonomous agents adapt ATS match scoring and LaTeX CV generation to this character sheet.
+            </Text>
+          </Box>
+
+          <HStack spacing={3}>
+            <Button
+              size="sm"
+              className="arcade-btn"
+              leftIcon={<FiRefreshCw className={loading ? 'spin' : ''} />}
+              onClick={loadProfile}
+              isLoading={loading}
+            >
+              RELOAD
+            </Button>
+
+            <Button
+              size="sm"
+              className="arcade-btn-orange"
+              leftIcon={<FiSave />}
+              onClick={handleSaveProfile}
+              isLoading={saving}
+              px={5}
+            >
+              SAVE STATS 💾
+            </Button>
           </HStack>
-          <Text fontSize="xs" color="gray.400">
-            Define your skills, career trajectory, and target roles. The autonomous agents personalize discovery, CV tailoring, and ATS scoring based on this profile.
-          </Text>
-        </Box>
+        </Flex>
+      </Box>
 
-        <HStack spacing={3}>
-          <Button
-            size="sm"
-            variant="outline"
-            borderColor="rgba(255, 246, 244, 0.15)"
-            color="#FFF6F4"
-            _hover={{ borderColor: '#525FE1', bg: 'rgba(82, 95, 225, 0.12)' }}
-            leftIcon={<FiRefreshCw className={loading ? 'spin' : ''} />}
-            onClick={loadProfile}
-            isLoading={loading}
-            fontSize="xs"
-          >
-            Reload
-          </Button>
+      {/* AI Persona HUD */}
+      <Box
+        className="arcade-card"
+        mb={6}
+        p={5}
+        bg="rgba(9, 12, 23, 0.95)"
+        border="1px solid" borderColor="gray.200"
+        boxShadow="xs"
+      >
+        <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} spacing={4} align="center">
+          <Box borderRight={{ lg: '2px solid rgba(37, 99, 235, 0.08)' }} pr={{ lg: 4 }}>
+            <Text fontSize="xs" color="#374151" mb={1}>
+              Candidate RANK / TIER
+            </Text>
+            <Text fontSize="xs" color="#111827">
+              {persona.seniority_bracket || 'SDE-1 / MID-LEVEL'}
+            </Text>
+            <Text fontSize="xs" color="#4B5563" mt={0.5}>
+              Analyst @ Kapture CX ➔ SDE-1
+            </Text>
+          </Box>
 
-          <Button
-            size="sm"
-            bgGradient="linear(to-r, #525FE1 0%, #F86F03 100%)"
-            color="#FFF6F4"
-            _hover={{
-              bgGradient: 'linear(to-r, #424cb8 0%, #FFA41B 100%)',
-              boxShadow: '0 4px 18px rgba(248, 111, 3, 0.45)',
-            }}
-            leftIcon={<FiSave />}
-            onClick={handleSaveProfile}
-            isLoading={saving}
-            fontSize="xs"
-            px={5}
-          >
-            Save & Sync Profile
-          </Button>
-        </HStack>
-      </Flex>
-
-      {/* AI Persona Executive Summary Card */}
-      {persona.seniority_bracket && (
-        <Card bg="rgba(15, 19, 29, 0.75)" backdropFilter="blur(16px)" border="1px solid rgba(82, 95, 225, 0.3)" borderRadius="xl" mb={6} boxShadow="0 8px 32px rgba(0, 0, 0, 0.37)">
-          <CardBody p={5}>
-            <SimpleGrid columns={{ base: 1, md: 4 }} spacing={4} align="center">
-              <Box borderRight={{ md: '1px solid rgba(255, 255, 255, 0.08)' }} pr={{ md: 4 }}>
-                <Text fontSize="3xs" color="gray.400" textTransform="uppercase" fontWeight="700" letterSpacing="0.08em" mb={1}>
-                  Candidate Seniority
-                </Text>
-                <Heading size="xs" color="#FFA41B" fontWeight="800">
-                  {persona.seniority_bracket}
-                </Heading>
-                <Text fontSize="3xs" color="gray.500" mt={0.5}>
-                  ~{persona.total_experience_years || 5}+ Years Commercial Experience
-                </Text>
+          <Box borderRight={{ lg: '2px solid rgba(37, 99, 235, 0.08)' }} pr={{ lg: 4 }}>
+            <Text fontSize="xs" color="#374151" mb={1}>
+              TARGET BOSS BATTLE
+            </Text>
+            <Text fontSize="xs" color="#2563EB" isTruncated>
+              {persona.target_growth_step || '₹9 LPA+ SWE / BACKEND'}
+            </Text>
+            <Box mt={1} maxW="160px" mx={{ base: 'auto', md: '0' }}>
+              <Box className="arcade-hp-bar" h="8px">
+                <Box className="arcade-hp-fill" w="94%" />
               </Box>
+              <Text fontSize="xs" color="#374151" mt={0.5}>
+                GROWTH READINESS: 94% Match
+              </Text>
+            </Box>
+          </Box>
 
-              <Box borderRight={{ md: '1px solid rgba(255, 255, 255, 0.08)' }} pr={{ md: 4 }}>
-                <Text fontSize="3xs" color="gray.400" textTransform="uppercase" fontWeight="700" letterSpacing="0.08em" mb={1}>
-                  Target Growth Leap
-                </Text>
-                <Heading size="xs" color="#525FE1" fontWeight="800" isTruncated>
-                  {persona.target_growth_step}
-                </Heading>
-                <Text fontSize="3xs" color="green.400" mt={0.5}>
-                  Growth Readiness: {persona.growth_readiness_score || 92}%
-                </Text>
-              </Box>
+          <Box borderRight={{ lg: '2px solid rgba(37, 99, 235, 0.08)' }} pr={{ lg: 4 }}>
+            <Text fontSize="xs" color="#374151" mb={1}>
+              CORE ABILITY STACK
+            </Text>
+            <HStack spacing={1.5} wrap="wrap" justify={{ base: 'center', md: 'flex-start' }}>
+              {['Python', 'Node.js', 'React.js', 'AWS', 'Postgres'].map((tech) => (
+                <Badge key={tech} bg="#2563EB" color="#FFFFFF" fontSize="xs" px={1.5} py={0.5}>
+                  {tech}
+                </Badge>
+              ))}
+            </HStack>
+          </Box>
 
-              <Box borderRight={{ md: '1px solid rgba(255, 255, 255, 0.08)' }} pr={{ md: 4 }}>
-                <Text fontSize="3xs" color="gray.400" textTransform="uppercase" fontWeight="700" letterSpacing="0.08em" mb={1}>
-                  Primary Tech Pillars
-                </Text>
-                <HStack spacing={1.5} wrap="wrap">
-                  {(persona.core_tech_stack || []).slice(0, 4).map((tech, i) => (
-                    <Badge key={i} bg="rgba(248, 111, 3, 0.15)" color="#F86F03" border="1px solid rgba(248, 111, 3, 0.3)" fontSize="3xs">
-                      {tech}
-                    </Badge>
-                  ))}
-                </HStack>
-              </Box>
+          <Box>
+            <Text fontSize="xs" color="#374151" mb={1}>
+              1-CLICK WORLD RECON
+            </Text>
+            <Button
+              size="xs"
+              className="arcade-btn-yellow"
+              leftIcon={<FiTarget />}
+              w="full"
+              onClick={() => onNavigateDiscovery && onNavigateDiscovery(persona.suggested_queries?.[0])}
+            >
+              HUNT TARGET ROLES
+            </Button>
+          </Box>
+        </SimpleGrid>
 
-              <Box>
-                <Text fontSize="3xs" color="gray.400" textTransform="uppercase" fontWeight="700" letterSpacing="0.08em" mb={1}>
-                  One-Click Job Hunt
-                </Text>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  borderColor="rgba(255, 164, 27, 0.4)"
-                  color="#FFA41B"
-                  _hover={{ bg: 'rgba(255, 164, 27, 0.12)' }}
-                  leftIcon={<FiTarget />}
-                  w="full"
-                  onClick={() => onNavigateDiscovery && onNavigateDiscovery(persona.suggested_queries?.[0])}
-                >
-                  Hunt Recommended Roles
-                </Button>
-              </Box>
-            </SimpleGrid>
-
-            {persona.persona_summary && (
-              <Box mt={3} pt={3} borderTop="1px solid rgba(255, 255, 255, 0.05)">
-                <Text fontSize="xs" color="gray.300" fontStyle="italic">
-                  ⚡ AI Intelligence Assessment: {persona.persona_summary}
-                </Text>
-              </Box>
-            )}
-          </CardBody>
-        </Card>
-      )}
+        {persona.persona_summary && (
+          <Box mt={3} pt={3} borderTop="2px dashed rgba(37, 99, 235, 0.08)">
+            <Text fontSize="xs" color="gray.700">
+              ⚡ <b style={{ color: '#374151' }}>COGNITIVE RADAR:</b> {persona.persona_summary}
+            </Text>
+          </Box>
+        )}
+      </Box>
 
       {/* Accordion: Quick Resume / LinkedIn Text Import */}
       <Accordion allowToggle mb={6}>
-        <AccordionItem bg="rgba(15, 19, 29, 0.6)" border="1px solid rgba(255, 255, 255, 0.08)" borderRadius="xl">
+        <AccordionItem
+          className="arcade-card"
+          bg="white"
+          border="1px solid" borderColor="gray.200"
+          boxShadow="xs"
+        >
           <h2>
-            <AccordionButton py={3} px={5} _hover={{ bg: 'rgba(255, 255, 255, 0.03)' }}>
+            <AccordionButton py={3} px={5} _hover={{ bg: 'rgba(37, 99, 235, 0.08)' }}>
               <Box as="span" flex="1" textAlign="left">
                 <HStack spacing={2.5}>
-                  <FiFileText color="#525FE1" />
-                  <Text fontSize="xs" fontWeight="700" color="#FFF6F4">
-                    Quick Resume / LinkedIn Text Importer
+                  <FiFileText color="#374151" />
+                  <Text fontSize="xs" color="#111827">
+                    📜 QUICK RESUME SCROLL / LINKEDIN TEXT IMPORTER
                   </Text>
-                  <Badge bg="rgba(82, 95, 225, 0.18)" color="#8f98f3" fontSize="3xs">
+                  <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
                     INSTANT PARSE
                   </Badge>
                 </HStack>
               </Box>
-              <AccordionIcon color="gray.400" />
+              <AccordionIcon color="#374151" />
             </AccordionButton>
           </h2>
           <AccordionPanel pb={4} px={5}>
-            <Text fontSize="2xs" color="gray.400" mb={2}>
-              Paste your raw resume or LinkedIn summary here. The system will extract your identity, contact links, headline, and categorized skill tags automatically.
+            <Text fontSize="xs" color="gray.700" mb={2}>
+              Paste your raw resume text or LinkedIn profile summary. The parser extracts identity, contact links, headline, and technical ability tags automatically.
             </Text>
             <Textarea
               placeholder="Paste raw resume text, education, skills, and past accomplishments here..."
@@ -394,219 +396,233 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
               onChange={(e) => setResumeText(e.target.value)}
               rows={4}
               fontSize="xs"
-              bg="rgba(10, 13, 20, 0.8)"
-              borderColor="rgba(255, 255, 255, 0.1)"
-              color="white"
+              bg="gray.50"
+              border="1px solid" borderColor="gray.200"
+              color="#111827"
               mb={3}
             />
             <Button
               size="sm"
-              bg="#525FE1"
-              color="white"
-              _hover={{ bg: '#424cb8' }}
+              className="arcade-btn"
               leftIcon={<FiZap />}
               onClick={handleParseResume}
               isLoading={parsing}
-              fontSize="xs"
             >
-              Parse & Auto-Fill Profile
+              PARSE SCROLL & AUTO-FILL
             </Button>
           </AccordionPanel>
         </AccordionItem>
       </Accordion>
 
       {/* Main Tabs for Profile Sections */}
-      <Tabs variant="enclosed" colorScheme="purple">
-        <TabList borderColor="rgba(255, 255, 255, 0.08)" mb={4}>
-          <Tab _selected={{ color: '#FFF6F4', bg: 'rgba(82, 95, 225, 0.25)', borderColor: 'rgba(82, 95, 225, 0.4)' }} color="gray.400" fontSize="xs" fontWeight="600">
-            👤 Identity & Career Goals
+      <Tabs variant="enclosed">
+        <TabList borderColor="rgba(37, 99, 235, 0.08)" mb={4}>
+          <Tab
+            fontSize="xs"
+            color="#4B5563"
+            _selected={{ color: '#111827', bg: '#2563EB', borderColor: '#374151', boxShadow: '2px 2px 0px #2563EB' }}
+          >
+            👤 01. IDENTITY & Company GOALS
           </Tab>
-          <Tab _selected={{ color: '#FFF6F4', bg: 'rgba(82, 95, 225, 0.25)', borderColor: 'rgba(82, 95, 225, 0.4)' }} color="gray.400" fontSize="xs" fontWeight="600">
-            ⚡ Categorized Skills Matrix
+          <Tab
+            fontSize="xs"
+            color="#4B5563"
+            _selected={{ color: '#111827', bg: '#2563EB', borderColor: '#374151', boxShadow: '2px 2px 0px #2563EB' }}
+          >
+            ⚡ 02. ABILITIES & SKILLS MATRIX
           </Tab>
-          <Tab _selected={{ color: '#FFF6F4', bg: 'rgba(82, 95, 225, 0.25)', borderColor: 'rgba(82, 95, 225, 0.4)' }} color="gray.400" fontSize="xs" fontWeight="600">
-            💼 Work Experience & Projects
+          <Tab
+            fontSize="xs"
+            color="#4B5563"
+            _selected={{ color: '#111827', bg: '#2563EB', borderColor: '#374151', boxShadow: '2px 2px 0px #2563EB' }}
+          >
+            💼 03. Job CHRONICLES & EXP
           </Tab>
         </TabList>
 
         <TabPanels>
-          {/* TAB 1: Identity & Career Goals */}
+          {/* TAB 1: Identity & Company Goals */}
           <TabPanel px={0}>
             <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6}>
-              <Card bg="rgba(15, 19, 29, 0.7)" border="1px solid rgba(255, 255, 255, 0.08)" borderRadius="xl">
-                <CardBody p={5}>
-                  <Heading size="xs" color="#FFF6F4" mb={4} fontWeight="700">
-                    Candidate Identity & Contact
-                  </Heading>
-                  <VStack spacing={3.5} align="stretch">
+              <Box
+                className="arcade-card"
+                p={5}
+                bg="white"
+                border="1px solid" borderColor="gray.200"
+                boxShadow="xs"
+              >
+                <Text fontSize="xs" color="#374151" mb={4}>
+                  Candidate IDENTITY & COMMS
+                </Text>
+                <VStack spacing={3.5} align="stretch">
+                  <FormControl>
+                    <FormLabel fontSize="xs" color="gray.700" mb={1}>Candidate NAME</FormLabel>
+                    <Input
+                      size="sm"
+                      value={profile.name || ''}
+                      onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                      bg="gray.50"
+                      border="1px solid" borderColor="gray.200"
+                      color="#111827"
+                    />
+                  </FormControl>
+
+                  <FormControl>
+                    <FormLabel fontSize="xs" color="gray.700" mb={1}>CLASS / TITLE</FormLabel>
+                    <Input
+                      size="sm"
+                      value={profile.title || ''}
+                      onChange={(e) => setProfile({ ...profile, title: e.target.value })}
+                      bg="gray.50"
+                      border="1px solid" borderColor="gray.200"
+                      color="#111827"
+                    />
+                  </FormControl>
+
+                  <SimpleGrid columns={2} spacing={3}>
                     <FormControl>
-                      <FormLabel fontSize="2xs" color="gray.400" mb={1}>Full Name</FormLabel>
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>EMAIL TRANSMISSION</FormLabel>
                       <Input
                         size="sm"
-                        value={profile.name || ''}
-                        onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                        bg="rgba(10, 13, 20, 0.8)"
-                        borderColor="rgba(255, 255, 255, 0.1)"
-                        color="white"
+                        value={profile.email || ''}
+                        onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                        bg="gray.50"
+                        border="1px solid" borderColor="gray.200"
+                        color="#111827"
                       />
                     </FormControl>
-
                     <FormControl>
-                      <FormLabel fontSize="2xs" color="gray.400" mb={1}>Professional Headline / Current Title</FormLabel>
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>COMM PHONE</FormLabel>
                       <Input
                         size="sm"
-                        value={profile.title || ''}
-                        onChange={(e) => setProfile({ ...profile, title: e.target.value })}
-                        bg="rgba(10, 13, 20, 0.8)"
-                        borderColor="rgba(255, 255, 255, 0.1)"
-                        color="white"
+                        value={profile.phone || ''}
+                        onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+                        bg="gray.50"
+                        border="1px solid" borderColor="gray.200"
+                        color="#111827"
                       />
                     </FormControl>
+                  </SimpleGrid>
 
-                    <SimpleGrid columns={2} spacing={3}>
-                      <FormControl>
-                        <FormLabel fontSize="2xs" color="gray.400" mb={1}>Email Address</FormLabel>
-                        <Input
-                          size="sm"
-                          value={profile.email || ''}
-                          onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          borderColor="rgba(255, 255, 255, 0.1)"
-                          color="white"
-                        />
-                      </FormControl>
-                      <FormControl>
-                        <FormLabel fontSize="2xs" color="gray.400" mb={1}>Phone Number</FormLabel>
-                        <Input
-                          size="sm"
-                          value={profile.phone || ''}
-                          onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          borderColor="rgba(255, 255, 255, 0.1)"
-                          color="white"
-                        />
-                      </FormControl>
-                    </SimpleGrid>
+                  <FormControl>
+                    <FormLabel fontSize="xs" color="gray.700" mb={1}>BASE REALM (CITY, REGION)</FormLabel>
+                    <Input
+                      size="sm"
+                      value={profile.location || ''}
+                      onChange={(e) => setProfile({ ...profile, location: e.target.value })}
+                      bg="gray.50"
+                      border="1px solid" borderColor="gray.200"
+                      color="#111827"
+                    />
+                  </FormControl>
 
+                  <SimpleGrid columns={3} spacing={3}>
                     <FormControl>
-                      <FormLabel fontSize="2xs" color="gray.400" mb={1}>Location (City, Country)</FormLabel>
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>LINKEDIN</FormLabel>
                       <Input
                         size="sm"
-                        value={profile.location || ''}
-                        onChange={(e) => setProfile({ ...profile, location: e.target.value })}
-                        bg="rgba(10, 13, 20, 0.8)"
-                        borderColor="rgba(255, 255, 255, 0.1)"
-                        color="white"
+                        value={profile.linkedin || ''}
+                        onChange={(e) => setProfile({ ...profile, linkedin: e.target.value })}
+                        bg="gray.50"
+                        border="1px solid" borderColor="gray.200"
+                        color="#111827"
                       />
                     </FormControl>
-
-                    <SimpleGrid columns={3} spacing={3}>
-                      <FormControl>
-                        <FormLabel fontSize="2xs" color="gray.400" mb={1}>LinkedIn</FormLabel>
-                        <Input
-                          size="sm"
-                          value={profile.linkedin || ''}
-                          onChange={(e) => setProfile({ ...profile, linkedin: e.target.value })}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          borderColor="rgba(255, 255, 255, 0.1)"
-                          color="white"
-                        />
-                      </FormControl>
-                      <FormControl>
-                        <FormLabel fontSize="2xs" color="gray.400" mb={1}>GitHub</FormLabel>
-                        <Input
-                          size="sm"
-                          value={profile.github || ''}
-                          onChange={(e) => setProfile({ ...profile, github: e.target.value })}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          borderColor="rgba(255, 255, 255, 0.1)"
-                          color="white"
-                        />
-                      </FormControl>
-                      <FormControl>
-                        <FormLabel fontSize="2xs" color="gray.400" mb={1}>Portfolio</FormLabel>
-                        <Input
-                          size="sm"
-                          value={profile.portfolio || ''}
-                          onChange={(e) => setProfile({ ...profile, portfolio: e.target.value })}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          borderColor="rgba(255, 255, 255, 0.1)"
-                          color="white"
-                        />
-                      </FormControl>
-                    </SimpleGrid>
-                  </VStack>
-                </CardBody>
-              </Card>
+                    <FormControl>
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>GITHUB</FormLabel>
+                      <Input
+                        size="sm"
+                        value={profile.github || ''}
+                        onChange={(e) => setProfile({ ...profile, github: e.target.value })}
+                        bg="gray.50"
+                        border="1px solid" borderColor="gray.200"
+                        color="#111827"
+                      />
+                    </FormControl>
+                    <FormControl>
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>PORTFOLIO</FormLabel>
+                      <Input
+                        size="sm"
+                        value={profile.portfolio || ''}
+                        onChange={(e) => setProfile({ ...profile, portfolio: e.target.value })}
+                        bg="gray.50"
+                        border="1px solid" borderColor="gray.200"
+                        color="#111827"
+                      />
+                    </FormControl>
+                  </SimpleGrid>
+                </VStack>
+              </Box>
 
               {/* Career Goals & Executive Summary */}
-              <Card bg="rgba(15, 19, 29, 0.7)" border="1px solid rgba(255, 255, 255, 0.08)" borderRadius="xl">
-                <CardBody p={5}>
-                  <Heading size="xs" color="#FFF6F4" mb={4} fontWeight="700">
-                    Target Roles & Career Velocity
-                  </Heading>
-                  <VStack spacing={3.5} align="stretch">
+              <Box
+                className="arcade-card"
+                p={5}
+                bg="white"
+                border="1px solid" borderColor="gray.200"
+                boxShadow="xs"
+              >
+                <Text fontSize="xs" color="#374151" mb={4}>
+                  TARGET Jobs & REALM BOUNDARIES
+                </Text>
+                <VStack spacing={3.5} align="stretch">
+                  <FormControl>
+                    <FormLabel fontSize="xs" color="gray.700" mb={1}>TARGET Job TITLES</FormLabel>
+                    <Input
+                      size="sm"
+                      value={Array.isArray(profile.target_roles) ? profile.target_roles.join(', ') : profile.target_roles || ''}
+                      onChange={(e) => setProfile({ ...profile, target_roles: e.target.value.split(',').map((s) => s.trim()) })}
+                      bg="gray.50"
+                      border="1px solid" borderColor="gray.200"
+                      color="#111827"
+                    />
+                  </FormControl>
+
+                  <SimpleGrid columns={2} spacing={3}>
                     <FormControl>
-                      <FormLabel fontSize="2xs" color="gray.400" mb={1}>Target Job Titles (comma-separated)</FormLabel>
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>TARGET REALMS / CITIES</FormLabel>
                       <Input
                         size="sm"
-                        value={Array.isArray(profile.target_roles) ? profile.target_roles.join(', ') : profile.target_roles || ''}
-                        onChange={(e) => setProfile({ ...profile, target_roles: e.target.value.split(',').map((s) => s.trim()) })}
-                        bg="rgba(10, 13, 20, 0.8)"
-                        borderColor="rgba(255, 255, 255, 0.1)"
-                        color="white"
-                        placeholder="e.g. Senior Software Engineer, Staff Systems Architect, Lead Full Stack Developer"
+                        value={profile.target_locations || ''}
+                        onChange={(e) => setProfile({ ...profile, target_locations: e.target.value })}
+                        bg="gray.50"
+                        border="1px solid" borderColor="gray.200"
+                        color="#111827"
                       />
                     </FormControl>
-
-                    <SimpleGrid columns={2} spacing={3}>
-                      <FormControl>
-                        <FormLabel fontSize="2xs" color="gray.400" mb={1}>Preferred Locations</FormLabel>
-                        <Input
-                          size="sm"
-                          value={profile.target_locations || ''}
-                          onChange={(e) => setProfile({ ...profile, target_locations: e.target.value })}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          borderColor="rgba(255, 255, 255, 0.1)"
-                          color="white"
-                        />
-                      </FormControl>
-
-                      <FormControl>
-                        <FormLabel fontSize="2xs" color="gray.400" mb={1}>Target Seniority Level</FormLabel>
-                        <Select
-                          size="sm"
-                          value={profile.target_seniority || 'Senior / Staff'}
-                          onChange={(e) => setProfile({ ...profile, target_seniority: e.target.value })}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          borderColor="rgba(255, 255, 255, 0.1)"
-                          color="white"
-                        >
-                          <option value="Associate / Junior">Associate / Junior (0-2 YOE)</option>
-                          <option value="Mid-Level">Mid-Level (2-5 YOE)</option>
-                          <option value="Senior / Staff">Senior / Staff (5-10 YOE)</option>
-                          <option value="Principal / Architect">Principal / Architect (10+ YOE)</option>
-                          <option value="Engineering Management">Engineering Management</option>
-                        </Select>
-                      </FormControl>
-                    </SimpleGrid>
 
                     <FormControl>
-                      <FormLabel fontSize="2xs" color="gray.400" mb={1}>Executive Summary / Professional Bio</FormLabel>
-                      <Textarea
-                        rows={4}
-                        fontSize="xs"
-                        value={profile.summary || ''}
-                        onChange={(e) => setProfile({ ...profile, summary: e.target.value })}
-                        bg="rgba(10, 13, 20, 0.8)"
-                        borderColor="rgba(255, 255, 255, 0.1)"
-                        color="white"
-                        placeholder="High-impact summary highlighting core systems, business accomplishments, and technical leadership."
-                      />
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>TARGET SENIORITY LEVEL</FormLabel>
+                      <Select
+                        size="sm"
+                        value={profile.target_seniority || 'SDE-1 / 0-3 Years / Mid-Level (₹9 LPA+)'}
+                        onChange={(e) => setProfile({ ...profile, target_seniority: e.target.value })}
+                        bg="gray.50"
+                        border="1px solid" borderColor="gray.200"
+                        color="#111827"
+                      >
+                        <option value="Associate / Junior">Junior (0-2 YOE)</option>
+                        <option value="SDE-1 / 0-3 Years / Mid-Level (₹9 LPA+)">SDE-1 / Mid-Level (₹9 LPA+)</option>
+                        <option value="Senior / Staff">Senior / Staff (5-10 YOE)</option>
+                        <option value="Principal / Architect">Principal / Architect (10+ YOE)</option>
+                      </Select>
                     </FormControl>
-                  </VStack>
-                </CardBody>
-              </Card>
+                  </SimpleGrid>
+
+                  <FormControl>
+                    <FormLabel fontSize="xs" color="gray.700" mb={1}>EXECUTIVE BIO / LORE</FormLabel>
+                    <Textarea
+                      rows={4}
+                      fontSize="xs"
+                      value={profile.summary || ''}
+                      onChange={(e) => setProfile({ ...profile, summary: e.target.value })}
+                      bg="gray.50"
+                      border="1px solid" borderColor="gray.200"
+                      color="#111827"
+                    />
+                  </FormControl>
+                </VStack>
+              </Box>
             </SimpleGrid>
           </TabPanel>
 
@@ -616,70 +632,79 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
               {['Languages', 'Frameworks & Libraries', 'Cloud & DevOps', 'Databases & Tools'].map((category) => {
                 const skillsList = profile.skills?.[category] || []
                 return (
-                  <Card key={category} bg="rgba(15, 19, 29, 0.7)" border="1px solid rgba(255, 255, 255, 0.08)" borderRadius="xl">
-                    <CardBody p={5}>
-                      <Flex justify="space-between" align="center" mb={3}>
-                        <Heading size="xs" color="#FFF6F4" fontWeight="700">
-                          {category}
-                        </Heading>
-                        <Badge bg="rgba(82, 95, 225, 0.16)" color="#8f98f3" fontSize="3xs" px={2}>
-                          {skillsList.length} skills
-                        </Badge>
-                      </Flex>
+                  <Box
+                    key={category}
+                    className="arcade-card"
+                    p={5}
+                    bg="white"
+                    border="1px solid" borderColor="gray.200"
+                    boxShadow="xs"
+                  >
+                    <Flex justify="space-between" align="center" mb={3}>
+                      <Text fontSize="xs" color="#374151">
+                        {category}
+                      </Text>
+                      <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2}>
+                        {skillsList.length} ABILITIES
+                      </Badge>
+                    </Flex>
 
-                      {/* Add new skill inline */}
-                      <HStack mb={3}>
-                        <Input
-                          size="xs"
-                          placeholder={`Add ${category}...`}
-                          value={newSkillInput[category] || ''}
-                          onChange={(e) => setNewSkillInput({ ...newSkillInput, [category]: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault()
-                              handleAddSkill(category)
-                            }
-                          }}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          borderColor="rgba(255, 255, 255, 0.1)"
-                          color="white"
-                        />
-                        <Button
-                          size="xs"
-                          bg="#525FE1"
-                          color="white"
-                          _hover={{ bg: '#424cb8' }}
-                          onClick={() => handleAddSkill(category)}
-                          px={3}
+                    {/* Add new skill inline */}
+                    <HStack mb={3}>
+                      <Input
+                        size="xs"
+                        placeholder={`Add ${category}...`}
+                        value={newSkillInput[category] || ''}
+                        onChange={(e) => setNewSkillInput({ ...newSkillInput, [category]: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            handleAddSkill(category)
+                          }
+                        }}
+                        bg="gray.50"
+                        border="1px solid" borderColor="gray.200"
+                        color="#111827"
+                      />
+                      <Button
+                        size="xs"
+                        className="arcade-btn"
+                        onClick={() => handleAddSkill(category)}
+                        px={3}
+                      >
+                        + ADD
+                      </Button>
+                    </HStack>
+
+                    {/* Skill tags */}
+                    <Flex wrap="wrap" gap={2}>
+                      {skillsList.map((skill, sIdx) => (
+                        <Badge
+                          key={sIdx}
+                          fontSize="xs"
+                          px={2}
+                          py={1}
+                          bg="rgba(37, 99, 235, 0.08)"
+                          color="#111827"
+                          border="1px solid #2563EB"
+                          boxShadow="xs"
                         >
-                          Add
-                        </Button>
-                      </HStack>
-
-                      {/* Skill tags */}
-                      <Flex wrap="wrap" gap={2}>
-                        {skillsList.map((skill, sIdx) => (
-                          <Tag
-                            key={sIdx}
-                            size="sm"
-                            borderRadius="full"
-                            variant="solid"
-                            bg="rgba(255, 246, 244, 0.08)"
-                            border="1px solid rgba(255, 246, 244, 0.15)"
-                            color="#FFF6F4"
+                          {skill}{' '}
+                          <span
+                            style={{ cursor: 'pointer', color: '#2563EB', marginLeft: '4px' }}
+                            onClick={() => handleRemoveSkill(category, skill)}
                           >
-                            <TagLabel fontSize="2xs">{skill}</TagLabel>
-                            <TagCloseButton onClick={() => handleRemoveSkill(category, skill)} />
-                          </Tag>
-                        ))}
-                        {skillsList.length === 0 && (
-                          <Text fontSize="2xs" color="gray.500" fontStyle="italic">
-                            No skills added yet in this category.
-                          </Text>
-                        )}
-                      </Flex>
-                    </CardBody>
-                  </Card>
+                            ×
+                          </span>
+                        </Badge>
+                      ))}
+                      {skillsList.length === 0 && (
+                        <Text fontSize="xs" color="#4B5563" fontStyle="italic">
+                          No skills in this category.
+                        </Text>
+                      )}
+                    </Flex>
+                  </Box>
                 )
               })}
             </SimpleGrid>
@@ -690,103 +715,109 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
             <Box mb={4} textAlign="right">
               <Button
                 size="xs"
-                bg="rgba(82, 95, 225, 0.2)"
-                border="1px solid #525FE1"
-                color="#FFF6F4"
-                _hover={{ bg: '#525FE1' }}
+                className="arcade-btn-orange"
                 leftIcon={<FiPlus />}
                 onClick={handleAddExperience}
               >
-                Add Experience Entry
+                + ADD EXP CHRONICLE
               </Button>
             </Box>
 
             <VStack spacing={4} align="stretch">
               {(profile.experience || []).map((exp, expIdx) => (
-                <Card key={expIdx} bg="rgba(15, 19, 29, 0.7)" border="1px solid rgba(255, 255, 255, 0.08)" borderRadius="xl">
-                  <CardBody p={4}>
-                    <Flex justify="space-between" align="center" mb={3}>
-                      <HStack spacing={2}>
-                        <FiBriefcase color="#FFA41B" />
-                        <Heading size="xs" color="#FFF6F4" fontWeight="700">
-                          {exp.role || 'Role'} @ {exp.company || 'Company'}
-                        </Heading>
-                      </HStack>
-                      <IconButton
-                        size="xs"
-                        variant="ghost"
-                        colorScheme="red"
-                        icon={<FiTrash2 />}
-                        onClick={() => handleRemoveExperience(expIdx)}
-                        aria-label="Remove role"
-                      />
-                    </Flex>
+                <Box
+                  key={expIdx}
+                  className="arcade-card"
+                  p={4}
+                  bg="white"
+                  border="1px solid" borderColor="gray.200"
+                  boxShadow="xs"
+                >
+                  <Flex justify="space-between" align="center" mb={3}>
+                    <HStack spacing={2}>
+                      <FiBriefcase color="#374151" />
+                      <Text fontSize="xs" color="#111827">
+                        {exp.role || 'Role'} @ {exp.company || 'Company'}
+                      </Text>
+                    </HStack>
+                    <IconButton
+                      size="xs"
+                      bg="transparent"
+                      color="#2563EB"
+                      _hover={{ bg: 'rgba(37, 99, 235, 0.08)' }}
+                      icon={<FiTrash2 />}
+                      onClick={() => handleRemoveExperience(expIdx)}
+                      aria-label="Remove role"
+                    />
+                  </Flex>
 
-                    <SimpleGrid columns={{ base: 1, md: 4 }} spacing={3} mb={3}>
-                      <FormControl>
-                        <FormLabel fontSize="3xs" color="gray.400" mb={1}>Company</FormLabel>
-                        <Input
-                          size="xs"
-                          value={exp.company || ''}
-                          onChange={(e) => handleUpdateExperience(expIdx, 'company', e.target.value)}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          color="white"
-                        />
-                      </FormControl>
-                      <FormControl>
-                        <FormLabel fontSize="3xs" color="gray.400" mb={1}>Job Title</FormLabel>
-                        <Input
-                          size="xs"
-                          value={exp.role || ''}
-                          onChange={(e) => handleUpdateExperience(expIdx, 'role', e.target.value)}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          color="white"
-                        />
-                      </FormControl>
-                      <FormControl>
-                        <FormLabel fontSize="3xs" color="gray.400" mb={1}>Dates (e.g. 2022 - Present)</FormLabel>
-                        <Input
-                          size="xs"
-                          value={exp.dates || ''}
-                          onChange={(e) => handleUpdateExperience(expIdx, 'dates', e.target.value)}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          color="white"
-                        />
-                      </FormControl>
-                      <FormControl>
-                        <FormLabel fontSize="3xs" color="gray.400" mb={1}>Location</FormLabel>
-                        <Input
-                          size="xs"
-                          value={exp.location || ''}
-                          onChange={(e) => handleUpdateExperience(expIdx, 'location', e.target.value)}
-                          bg="rgba(10, 13, 20, 0.8)"
-                          color="white"
-                        />
-                      </FormControl>
-                    </SimpleGrid>
-
+                  <SimpleGrid columns={{ base: 1, md: 4 }} spacing={3} mb={3}>
                     <FormControl>
-                      <FormLabel fontSize="3xs" color="gray.400" mb={1}>Achievement Bullets (one per line, STAR formula)</FormLabel>
-                      <Textarea
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>Company / COMPANY</FormLabel>
+                      <Input
                         size="xs"
-                        rows={3}
-                        value={(exp.bullets || []).join('\n')}
-                        onChange={(e) => handleUpdateExperience(expIdx, 'bullets', e.target.value.split('\n'))}
-                        bg="rgba(10, 13, 20, 0.8)"
-                        color="white"
+                        value={exp.company || ''}
+                        onChange={(e) => handleUpdateExperience(expIdx, 'company', e.target.value)}
+                        bg="gray.50"
+                        border="1px solid rgba(37, 99, 235, 0.08)"
+                        color="#111827"
                       />
                     </FormControl>
-                  </CardBody>
-                </Card>
+                    <FormControl>
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>ROLE TITLE</FormLabel>
+                      <Input
+                        size="xs"
+                        value={exp.role || ''}
+                        onChange={(e) => handleUpdateExperience(expIdx, 'role', e.target.value)}
+                        bg="gray.50"
+                        border="1px solid rgba(37, 99, 235, 0.08)"
+                        color="#111827"
+                      />
+                    </FormControl>
+                    <FormControl>
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>DATES</FormLabel>
+                      <Input
+                        size="xs"
+                        value={exp.dates || ''}
+                        onChange={(e) => handleUpdateExperience(expIdx, 'dates', e.target.value)}
+                        bg="gray.50"
+                        border="1px solid rgba(37, 99, 235, 0.08)"
+                        color="#111827"
+                      />
+                    </FormControl>
+                    <FormControl>
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>REALM / LOCATION</FormLabel>
+                      <Input
+                        size="xs"
+                        value={exp.location || ''}
+                        onChange={(e) => handleUpdateExperience(expIdx, 'location', e.target.value)}
+                        bg="gray.50"
+                        border="1px solid rgba(37, 99, 235, 0.08)"
+                        color="#111827"
+                      />
+                    </FormControl>
+                  </SimpleGrid>
+
+                  <FormControl>
+                    <FormLabel fontSize="xs" color="gray.700" mb={1}>Job HIGHLIGHTS (STAR FORMULA)</FormLabel>
+                    <Textarea
+                      size="xs"
+                      rows={3}
+                      value={(exp.bullets || []).join('\n')}
+                      onChange={(e) => handleUpdateExperience(expIdx, 'bullets', e.target.value.split('\n'))}
+                      bg="gray.50"
+                      border="1px solid rgba(37, 99, 235, 0.08)"
+                      color="#111827"
+                    />
+                  </FormControl>
+                </Box>
               ))}
 
               {(profile.experience || []).length === 0 && (
-                <Card bg="rgba(15, 19, 29, 0.4)" border="1px dashed rgba(255, 255, 255, 0.1)" borderRadius="xl">
-                  <CardBody textAlign="center" py={8}>
-                    <Text fontSize="xs" color="gray.400">No work experience listed yet.</Text>
-                    <Button size="xs" mt={2} onClick={handleAddExperience}>Add your first role</Button>
-                  </CardBody>
-                </Card>
+                <Box className="arcade-card" textAlign="center" py={8} p={4} border="2px dashed rgba(37, 99, 235, 0.08)">
+                  <Text fontSize="xs" color="#4B5563">No work experience listed yet.</Text>
+                  <Button size="xs" className="arcade-btn" mt={2} onClick={handleAddExperience}>Add your first role</Button>
+                </Box>
               )}
             </VStack>
           </TabPanel>

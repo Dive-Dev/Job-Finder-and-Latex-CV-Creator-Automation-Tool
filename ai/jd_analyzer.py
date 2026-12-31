@@ -49,15 +49,45 @@ def heuristic_analyze_jd(jd_text):
     elif any(w in text_lower for w in ["3+ years", "2-4 years", "mid-level", "mid level"]):
         exp_level = "Mid Level (2-4 years)"
 
-    # Detect Skills
+    # Detect Skills — expanded 40 → 120+ skill catalog
     skill_catalog = [
-        "Python", "JavaScript", "TypeScript", "React", "Next.js", "Node.js", "Express",
-        "Java", "Spring Boot", "C++", "C#", ".NET", "Golang", "Rust", "PHP", "Ruby on Rails",
-        "SQL", "PostgreSQL", "MySQL", "MongoDB", "Redis", "Elasticsearch",
-        "AWS", "Azure", "GCP", "Docker", "Kubernetes", "Terraform", "CI/CD", "Linux",
-        "Git", "REST APIs", "GraphQL", "Microservices", "Kafka", "RabbitMQ",
-        "Machine Learning", "PyTorch", "TensorFlow", "Pandas", "Scikit-Learn",
-        "Tailwind CSS", "HTML5", "CSS3", "Redux", "Jest", "Pytest", "Agile", "Scrum"
+        # Languages
+        "Python", "JavaScript", "TypeScript", "Java", "C++", "C#", "Golang", "Go",
+        "Rust", "Kotlin", "Swift", "PHP", "Ruby", "Scala", "R", "MATLAB", "Dart",
+        ".NET",
+        # Frontend
+        "React", "Next.js", "Vue", "Angular", "Svelte", "HTML5", "CSS3",
+        "Tailwind CSS", "Bootstrap", "Redux", "Webpack", "Vite", "GraphQL",
+        "React Native", "Flutter",
+        # Backend / Frameworks
+        "Node.js", "Express", "FastAPI", "Flask", "Django", "Spring Boot",
+        "ASP.NET", "Laravel", "NestJS", "gRPC", "REST APIs", "Microservices",
+        # Databases
+        "PostgreSQL", "MySQL", "MongoDB", "Redis", "Elasticsearch", "Cassandra",
+        "DynamoDB", "SQLite", "Oracle", "SQL Server", "Neo4j", "ClickHouse",
+        "Snowflake", "BigQuery",
+        # Cloud & DevOps
+        "AWS", "Azure", "GCP", "Docker", "Kubernetes", "Terraform", "Ansible",
+        "Jenkins", "GitHub Actions", "GitLab CI", "CircleCI", "ArgoCD",
+        "Prometheus", "Grafana", "Nginx", "Linux", "CI/CD", "DevOps",
+        # Message Queues / Streaming
+        "Kafka", "RabbitMQ", "SQS", "Celery", "Airflow", "Flink",
+        # ML / AI / Data
+        "Machine Learning", "Deep Learning", "TensorFlow", "PyTorch",
+        "Scikit-Learn", "Pandas", "NumPy", "NLP", "LLM", "LangChain",
+        "Computer Vision", "MLOps", "Spark", "PySpark", "Hadoop", "Databricks",
+        "HuggingFace",
+        # Testing
+        "Jest", "Pytest", "Selenium", "Cypress", "Playwright", "JUnit",
+        "Unit Testing", "TDD",
+        # Architecture / Patterns
+        "System Design", "Distributed Systems", "API Design",
+        "Event-Driven", "High Availability",
+        # Security
+        "OAuth", "JWT", "Security",
+        # Tools
+        "Git", "GitHub", "GitLab", "Jira", "Agile", "Scrum", "Postman",
+        "Datadog", "OpenTelemetry",
     ]
     found_skills = []
     for skill in skill_catalog:

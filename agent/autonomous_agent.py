@@ -5,14 +5,17 @@ import json
 import threading
 from datetime import datetime
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
 from ai.local_llm import query_llm, detect_local_models, get_llm_config
 from sheets.local_db import (
-    save_job, get_job_by_id, get_user_profile, 
-    save_contact, update_job_details, get_all_jobs
+    save_job, save_jobs_batch, get_job_by_id, get_user_profile, 
+    save_contact, update_job_details, get_all_jobs, save_agent_run_checkpoint
 )
 from scraper.company_scraper import scrape_company_live_openings, find_company_career_site
 from scraper.linkedin_scraper import scrape_linkedin_jobs
 from scraper.google_scraper import search_jobs_google
+from scraper.mcp_scraper import mcp_search_jobs
 from scraper.recruiter_finder import search_company_contacts
 from ai.cv_tailor import calculate_ats_match, tailor_bullet_points
 from ai.referral_generator import generate_personalized_referral_outreach
@@ -30,7 +33,7 @@ class AutonomousJobAgent:
     """
 
     def __init__(self):
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.state = "idle"  # idle, running, completed, stopped, error
         self.progress = 0
         self.current_step = "Agent Ready"
@@ -127,6 +130,7 @@ class AutonomousJobAgent:
             self.stop_requested = False
             self.logs = []
             self.mission_config = config
+            self.run_id = f"run-{int(time.time())}"
             self.results = {
                 "total_scraped": 0,
                 "evaluated": 0,
@@ -137,10 +141,11 @@ class AutonomousJobAgent:
                 "started_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 "finished_at": ""
             }
+            save_agent_run_checkpoint(self.run_id, "running", phase="1/6", progress=0, config=config)
 
         self.active_thread = threading.Thread(target=self._run_mission_thread, daemon=True)
         self.active_thread.start()
-        return {"success": True, "message": "Autonomous Agent mission launched in background."}
+        return {"success": True, "run_id": self.run_id, "message": "Autonomous Agent mission launched in background."}
 
     def _run_mission_thread(self):
         try:
@@ -157,6 +162,15 @@ class AutonomousJobAgent:
                     self.progress = 100
                     self.current_step = "Mission Complete"
                 self.results["finished_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                if getattr(self, "run_id", None):
+                    save_agent_run_checkpoint(
+                        self.run_id,
+                        self.state,
+                        phase=self.current_step,
+                        progress=self.progress,
+                        checkpoint={"total_scraped": self.results.get("total_scraped", 0), "high_matches": self.results.get("high_matches", 0)},
+                        error=self.current_step if self.state == "error" else "",
+                    )
 
     def _execute_mission(self):
         cfg = self.mission_config
@@ -164,10 +178,11 @@ class AutonomousJobAgent:
         target_companies = cfg.get("target_companies") or cfg.get("companies") or "Sandisk, Amazon, Swiggy, Zepto, Google"
         location = cfg.get("target_location") or cfg.get("location") or "Bengaluru, Karnataka, India"
         min_threshold = float(cfg.get("min_match_threshold") or cfg.get("threshold") or 75.0)
-        max_jobs = int(cfg.get("max_jobs", 12))
-        auto_tailor = bool(cfg.get("auto_tailor_cv", True))
-        auto_hr = bool(cfg.get("auto_discover_hr", cfg.get("auto_find_hr", True)))
-        auto_pipeline = bool(cfg.get("auto_apply_pipeline", True))
+        max_jobs = int(cfg.get("max_jobs", 50))  # Raised from 12 → 50 for 1000/day scale
+        auto_tailor = bool(cfg.get("auto_tailor_resumes", cfg.get("auto_tailor_cv", True)))
+        auto_hr = bool(cfg.get("auto_scout_hr", cfg.get("auto_discover_hr", cfg.get("auto_find_hr", True))))
+        auto_pipeline = bool(cfg.get("auto_sync_pipeline", cfg.get("auto_apply_pipeline", True)))
+        use_google = bool(cfg.get("use_google_search", True))  # Google ATS dork as 3rd source
 
         # --- PHASE 1: INITIALIZATION & LOCAL MODEL CHECK ---
         self.current_step = "1/6: Verifying Local Model & Candidate Profile"
@@ -208,11 +223,13 @@ class AutonomousJobAgent:
         # A. Company Career Sites Scraper
         if target_companies:
             try:
+                company_count = max(1, len([c for c in target_companies.split(',') if c.strip()]))
+                per_company_cap = max(12, max_jobs // company_count)
                 comp_result = scrape_company_live_openings(
                     companies_input=target_companies,
                     role_keywords=target_roles,
                     location=location,
-                    max_per_company=6
+                    max_per_company=per_company_cap
                 )
                 for j in comp_result.get("jobs", []):
                     u = j.get("job_url")
@@ -227,14 +244,56 @@ class AutonomousJobAgent:
             self._handle_stop()
             return
 
-        # B. Complement with LinkedIn guest API or Google ATS dork if needed
+        # A2. Free MCP ATS + Regional Boards (Greenhouse/Lever/Ashby/Naukri/Arbeitnow)
+        if len(collected_jobs) < max_jobs:
+            try:
+                # Preserve user's exact city/state/place; split by ';' or split dual-country strings cleanly
+                if ";" in location:
+                    market_queries = [l.strip() for l in location.split(";") if l.strip()]
+                else:
+                    loc_lower = location.lower()
+                    if "india" in loc_lower and ("germany" in loc_lower or "deutschland" in loc_lower):
+                        # Split around 'india' boundary so both specific Indian & German places are preserved
+                        parts = [p.strip() for p in location.split(",") if p.strip()]
+                        india_idx = next((idx for idx, p in enumerate(parts) if p.lower() == "india"), -1)
+                        if 0 <= india_idx < len(parts) - 1:
+                            india_part = ", ".join(parts[:india_idx + 1])
+                            germany_part = ", ".join(parts[india_idx + 1:])
+                            market_queries = [india_part, germany_part]
+                        else:
+                            market_queries = [location]
+                    else:
+                        market_queries = [location]
+
+                for mq in market_queries:
+                    if len(collected_jobs) >= max_jobs:
+                        break
+                    mcp_jobs = mcp_search_jobs(
+                        role_keyword=target_roles,
+                        location=mq,
+                        max_results=max_jobs - len(collected_jobs)
+                    )
+                    for j in mcp_jobs:
+                        u = j.get("job_url")
+                        if u and u not in seen_urls:
+                            seen_urls.add(u)
+                            collected_jobs.append(j)
+                self.log(f"⚡ MCP ATS/Regional feeds expanded pool to {len(collected_jobs)} unique vacancies", level="info")
+            except Exception as e:
+                self.log(f"Notice: MCP feed notice: {e}", level="warning")
+
+        if self.stop_requested:
+            self._handle_stop()
+            return
+
+        # B. Complement with LinkedIn guest API
         if len(collected_jobs) < max_jobs and target_roles:
-            self.log("🌐 Sourcing additional high-signal openings from tech ecosystem...", level="info")
+            self.log("🌐 Sourcing additional high-signal openings from LinkedIn ecosystem...", level="info")
             try:
                 li_jobs = scrape_linkedin_jobs(
                     search_url_or_keywords=target_roles,
                     location=location,
-                    max_results=max_jobs - len(collected_jobs),
+                    max_results=min(max_jobs - len(collected_jobs), 100),
                     find_company_sites=True
                 )
                 for j in li_jobs:
@@ -243,7 +302,29 @@ class AutonomousJobAgent:
                         seen_urls.add(u)
                         collected_jobs.append(j)
             except Exception as e:
-                self.log(f"Notice: Secondary scrape notice: {e}", level="warning")
+                self.log(f"Notice: LinkedIn scrape notice: {e}", level="warning")
+
+        # C. Google ATS dork as 3rd source for maximum coverage
+        if use_google and len(collected_jobs) < max_jobs and target_roles:
+            self.log("🔎 Running Google ATS dork search for direct Greenhouse/Lever/Workday postings...", level="info")
+            try:
+                role_list = [r.strip() for r in target_roles.split(',') if r.strip()][:3]
+                for role_kw in role_list:
+                    if len(collected_jobs) >= max_jobs:
+                        break
+                    google_results = search_jobs_google(
+                        role=role_kw,
+                        location=location,
+                        preferences={"ats_only": True},
+                        max_results=min(15, max_jobs - len(collected_jobs))
+                    )
+                    for j in google_results:
+                        u = j.get("job_url")
+                        if u and u not in seen_urls:
+                            seen_urls.add(u)
+                            collected_jobs.append(j)
+            except Exception as e:
+                self.log(f"Notice: Google ATS dork notice: {e}", level="warning")
 
         # Trim to max_jobs
         collected_jobs = collected_jobs[:max_jobs]
@@ -265,16 +346,12 @@ class AutonomousJobAgent:
         self.log(f"🧠 Local Model ({active_model}) analyzing {len(collected_jobs)} JDs against candidate profile...", level="info")
 
         evaluated_jobs = []
-        for idx, job in enumerate(collected_jobs):
-            if self.stop_requested:
-                self._handle_stop()
-                return
 
+        def _evaluate_single_job(job):
+            if self.stop_requested:
+                return None
             j_title = job.get("title", "Role")
             j_comp = job.get("company", "Company")
-            
-            # Step progress calculation
-            self.progress = int(40 + (idx / len(collected_jobs)) * 20)
 
             # 1. ATS compatibility score
             match_data = calculate_ats_match(profile, job)
@@ -300,9 +377,9 @@ class AutonomousJobAgent:
             Evaluate in 2 sentences why this candidate is a strong fit and what unique advantage they bring.
             Output only the 2-sentence rationale.
             """
-            
+
             try:
-                llm_eval = query_llm(prompt, timeout=12)
+                llm_eval = query_llm(prompt, timeout=10)
                 if llm_eval.get("success") and llm_eval.get("text"):
                     job["agent_fit_rationale"] = llm_eval["text"]
                 else:
@@ -310,12 +387,30 @@ class AutonomousJobAgent:
             except Exception:
                 job["agent_fit_rationale"] = f"Aligned with core technical background in {j_title}."
 
-            # Save to SQLite database
-            save_job(job)
-            evaluated_jobs.append(job)
-            self.results["evaluated"] += 1
+            return job
 
-            self.log(f"• [{score}% Match] {j_title} @ {j_comp} (Matched: {len(job['matched_skills'])} skills)", level="info")
+        # Concurrent evaluation with thread pool
+        with ThreadPoolExecutor(max_workers=5) as executor:
+            future_to_job = {executor.submit(_evaluate_single_job, j): j for j in collected_jobs}
+            completed_count = 0
+            for future in as_completed(future_to_job):
+                if self.stop_requested:
+                    self._handle_stop()
+                    return
+                try:
+                    res_job = future.result()
+                    if res_job:
+                        evaluated_jobs.append(res_job)
+                        completed_count += 1
+                        self.results["evaluated"] = completed_count
+                        self.progress = int(40 + (completed_count / max(1, len(collected_jobs))) * 20)
+                        self.log(f"• [{res_job.get('match_score', 0)}% Match] {res_job.get('title')} @ {res_job.get('company')} (Matched: {len(res_job.get('matched_skills', []))} skills)", level="info")
+                except Exception as e:
+                    self.log(f"Notice: Evaluation error: {e}", level="warning")
+
+        # True batch insert into SQLite database in a single transaction
+        if evaluated_jobs:
+            save_jobs_batch(evaluated_jobs)
 
         # Rank descending
         evaluated_jobs.sort(key=lambda x: x.get("match_score", 0), reverse=True)
@@ -341,7 +436,8 @@ class AutonomousJobAgent:
         tailored_artifacts = []
         if auto_tailor and high_matches:
             self.log(f"📄 Auto-tailoring tailored LaTeX CVs using Local LLM STAR formula...", level="info")
-            for idx, job in enumerate(high_matches[:5]):  # Tailor top 5
+            max_to_tailor = min(int(cfg.get("max_tailor", 25)), len(high_matches))
+            for idx, job in enumerate(high_matches[:max_to_tailor]):
                 if self.stop_requested:
                     self._handle_stop()
                     return
@@ -350,9 +446,10 @@ class AutonomousJobAgent:
                 j_title = job.get("title", "Role")
                 j_comp = job.get("company", "Company")
                 
-                safe_comp = re.sub(r'[^a-zA-Z0-9]', '', j_comp)
-                safe_role = re.sub(r'[^a-zA-Z0-9]', '', j_title.split()[0])
-                tex_filename = f"Resume_{safe_comp}_{safe_role}.tex"
+                safe_comp = re.sub(r'[^a-zA-Z0-9]', '', j_comp) or "Company"
+                safe_role = re.sub(r'[^a-zA-Z0-9]', '', (j_title.split()[0] if j_title.split() else "Role")) or "Role"
+                short_id = re.sub(r'[^a-zA-Z0-9]', '', str(j_id or idx))[-6:] or str(idx)
+                tex_filename = f"Resume_{safe_comp}_{safe_role}_{short_id}.tex"
 
                 self.log(f"✍️ Tailoring bullet points for: {j_title} @ {j_comp}...", level="info")
                 try:
@@ -420,7 +517,8 @@ class AutonomousJobAgent:
             self.log("👥 Discovering HR recruiters & drafting personalized outreach...", level="info")
             companies_checked = set()
 
-            for job in high_matches[:4]:
+            max_hr_companies = int(cfg.get("max_hr_companies", 15))
+            for job in high_matches[:max_hr_companies]:
                 if self.stop_requested:
                     self._handle_stop()
                     return
@@ -451,6 +549,8 @@ class AutonomousJobAgent:
                         c["connection_note"] = outreach.get("connection_note", "")
                         c["email_pitch"] = outreach.get("full_message", "")
                         c["email_subject"] = outreach.get("email_subject", "")
+                        c["pdf_filename"] = job.get("pdf_filename") or (job.get("tex_filename", "").replace(".tex", ".pdf") if job.get("tex_filename") else "")
+                        c["attachment_filename"] = c["pdf_filename"]
 
                         # Save contact to database
                         save_contact(c)

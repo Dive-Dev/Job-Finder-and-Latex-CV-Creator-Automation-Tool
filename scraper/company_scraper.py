@@ -73,6 +73,31 @@ COMPANY_LOOKUP_REGISTRY = {
     "ey": {"official_site": "https://www.ey.com", "career_page_url": "https://careers.ey.com/", "ats_provider": "Direct Portal"},
     "deloitte": {"official_site": "https://www.deloitte.com", "career_page_url": "https://careers.deloitte.com/", "ats_provider": "Direct Portal"},
     "kpmg": {"official_site": "https://www.kpmg.com", "career_page_url": "https://careers.kpmg.com/", "ats_provider": "Direct Portal"},
+    # Additional India Tech Employers
+    "freshworks": {"official_site": "https://www.freshworks.com", "career_page_url": "https://www.freshworks.com/company/careers/", "ats_provider": "Lever"},
+    "browserstack": {"official_site": "https://www.browserstack.com", "career_page_url": "https://www.browserstack.com/careers", "ats_provider": "Lever"},
+    "postman": {"official_site": "https://www.postman.com", "career_page_url": "https://www.postman.com/company/careers/", "ats_provider": "Lever"},
+    "groww": {"official_site": "https://groww.in", "career_page_url": "https://groww.in/careers", "ats_provider": "Lever"},
+    "zoho": {"official_site": "https://www.zoho.com", "career_page_url": "https://www.zoho.com/careers/", "ats_provider": "Lever"},
+    "chargebee": {"official_site": "https://www.chargebee.com", "career_page_url": "https://www.chargebee.com/company/careers/", "ats_provider": "Lever"},
+    "darwinbox": {"official_site": "https://darwinbox.com", "career_page_url": "https://darwinbox.com/careers", "ats_provider": "Lever"},
+    # Germany & DACH Tech / Enterprise Employers
+    "zalando": {"official_site": "https://corporate.zalando.com", "career_page_url": "https://jobs.zalando.com/en/jobs/", "ats_provider": "Direct Portal"},
+    "delivery hero": {"official_site": "https://www.deliveryhero.com", "career_page_url": "https://careers.deliveryhero.com/", "ats_provider": "SmartRecruiters"},
+    "n26": {"official_site": "https://n26.com", "career_page_url": "https://n26.com/en-eu/careers", "ats_provider": "Greenhouse"},
+    "personio": {"official_site": "https://www.personio.com", "career_page_url": "https://www.personio.com/about-personio/careers/", "ats_provider": "Greenhouse"},
+    "celonis": {"official_site": "https://www.celonis.com", "career_page_url": "https://www.celonis.com/careers/", "ats_provider": "Greenhouse"},
+    "sumup": {"official_site": "https://www.sumup.com", "career_page_url": "https://www.sumup.com/careers/", "ats_provider": "Greenhouse"},
+    "getyourguide": {"official_site": "https://www.getyourguide.com", "career_page_url": "https://careers.getyourguide.com/", "ats_provider": "Greenhouse"},
+    "hellofresh": {"official_site": "https://www.hellofreshgroup.com", "career_page_url": "https://careers.hellofresh.com/", "ats_provider": "Greenhouse"},
+    "flix": {"official_site": "https://www.flix.com", "career_page_url": "https://www.flix.com/careers", "ats_provider": "SmartRecruiters"},
+    "flixbus": {"official_site": "https://www.flix.com", "career_page_url": "https://www.flix.com/careers", "ats_provider": "SmartRecruiters"},
+    "deepl": {"official_site": "https://www.deepl.com", "career_page_url": "https://www.deepl.com/en/jobs", "ats_provider": "Ashby"},
+    "infineon": {"official_site": "https://www.infineon.com", "career_page_url": "https://www.infineon.com/cms/en/careers/", "ats_provider": "Direct Portal"},
+    "allianz": {"official_site": "https://www.allianz.com", "career_page_url": "https://careers.allianz.com/", "ats_provider": "Direct Portal"},
+    "bmw": {"official_site": "https://www.bmwgroup.com", "career_page_url": "https://www.bmwgroup.jobs/", "ats_provider": "Direct Portal"},
+    "trade republic": {"official_site": "https://traderepublic.com", "career_page_url": "https://traderepublic.com/en-de/about#careers", "ats_provider": "Greenhouse"},
+    "raisin": {"official_site": "https://www.raisin.com", "career_page_url": "https://www.raisin.com/careers/", "ats_provider": "Greenhouse"},
 }
 
 def load_cached_lookups():
@@ -312,10 +337,9 @@ def find_multiple_company_career_sites(companies_input, company_website=""):
     if not company_names:
         return []
 
-    results = []
-    for cname in company_names:
-        info = find_company_career_site(cname, company_website if len(company_names) == 1 else "")
-        results.append(info)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(8, len(company_names))) as executor:
+        results = list(executor.map(lambda c: find_company_career_site(c, company_website if len(company_names) == 1 else ""), company_names))
     return results
 
 def scrape_company_live_openings(companies_input, role_keywords="", location="Bengaluru, Karnataka, India", max_per_company=15):
@@ -336,9 +360,10 @@ def scrape_company_live_openings(companies_input, role_keywords="", location="Be
     all_jobs = []
     company_summaries = []
 
-    for cname in company_names:
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    def _scrape_single_company(cname):
         portal_info = find_company_career_site(cname)
-        company_summaries.append(portal_info)
         official_portal = portal_info.get("career_page_url", "")
         ats_provider = portal_info.get("ats_provider", "Direct Portal")
         official_site = portal_info.get("official_site", "")
@@ -359,7 +384,6 @@ def scrape_company_live_openings(companies_input, role_keywords="", location="Be
             query_terms = f"{cname} {role_keywords}"
 
         found_for_company = []
-
         try:
             live_jobs = scrape_linkedin_jobs(
                 search_url_or_keywords=query_terms,
@@ -367,10 +391,8 @@ def scrape_company_live_openings(companies_input, role_keywords="", location="Be
                 max_results=max_per_company,
                 find_company_sites=False
             )
-
             for job in live_jobs:
                 job_comp = job.get("company", "").lower()
-                # Prioritize postings from the company itself or related entities
                 is_match = any(rn in job_comp or job_comp in rn for rn in related_names)
                 if is_match or not found_for_company:
                     job["career_page_url"] = official_portal or job.get("career_page_url", "")
@@ -381,7 +403,6 @@ def scrape_company_live_openings(companies_input, role_keywords="", location="Be
         except Exception as e:
             print(f"Error scraping live openings for {cname}: {e}")
 
-        # If live_jobs was sparse, also incorporate any crawled vacancies directly found on the portal
         crawled_roles = portal_info.get("crawled_data", {}).get("open_roles_structured", [])
         for r in crawled_roles:
             found_for_company.append({
@@ -398,8 +419,19 @@ def scrape_company_live_openings(companies_input, role_keywords="", location="Be
                 "role_type": "Full-Time",
                 "status": "Wishlist"
             })
+        return portal_info, found_for_company
 
-        all_jobs.extend(found_for_company)
+    workers = min(6, len(company_names)) if len(company_names) > 1 else 1
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = {executor.submit(_scrape_single_company, c): c for c in company_names}
+        for future in as_completed(futures):
+            try:
+                portal_info, comp_jobs = future.result()
+                company_summaries.append(portal_info)
+                all_jobs.extend(comp_jobs)
+            except Exception as e:
+                cname = futures[future]
+                print(f"Concurrent scrape error for {cname}: {e}")
 
     # Remove duplicates by job_url
     unique_jobs = []

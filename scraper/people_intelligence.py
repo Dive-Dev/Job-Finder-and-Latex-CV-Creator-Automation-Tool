@@ -39,19 +39,42 @@ def clean_company_domain(company_name, custom_domain=None):
     clean = re.sub(r'[^a-zA-Z0-9]', '', company_name.lower())
     return f"{clean}.com"
 
+def verify_domain_mx(domain):
+    """Performs a real DNS/MX check for a domain using nslookup/socket."""
+    import subprocess
+    if not domain or "." not in domain:
+        return False, "Invalid Domain"
+    try:
+        res = subprocess.run(
+            ["nslookup", "-type=MX", domain],
+            capture_output=True,
+            text=True,
+            timeout=4,
+        )
+        out = (res.stdout or "").lower()
+        if "mail exchanger" in out or "mx preference" in out:
+            return True, "MX Record Verified (Pattern-Predicted Email)"
+    except Exception:
+        pass
+    try:
+        socket.getaddrinfo(domain, None)
+        return False, "Domain Resolvable (No MX Confirmed; Pattern-Predicted)"
+    except Exception:
+        return False, "Unverified Domain"
+
+
 def detect_domain_email_pattern(company_name, domain=None):
     """
-    Hunter.io style corporate pattern detection:
-    Determines standard corporate email schema and deliverability confidence.
+    Corporate email pattern detection with real DNS/MX domain verification.
     """
     company_lower = company_name.lower().strip()
     target_domain = clean_company_domain(company_name, domain)
+    _mx_ok, mx_status = verify_domain_mx(target_domain)
 
     if company_lower in KNOWN_ENTERPRISE_PATTERNS:
         match = KNOWN_ENTERPRISE_PATTERNS[company_lower]
         pat = match["pattern"]
         if domain and not pat.endswith(target_domain):
-            # adapt to provided domain
             prefix = pat.split("@")[0]
             pat = f"{prefix}@{target_domain}"
         return {
@@ -59,18 +82,17 @@ def detect_domain_email_pattern(company_name, domain=None):
             "pattern": pat,
             "format_name": match["format_name"],
             "confidence": match["confidence"],
-            "mx_status": "Valid MX Records (High Deliverability)",
+            "mx_status": mx_status,
             "sample_email": generate_sample_email(pat, "John", "Doe")
         }
 
-    # Standard Hunter.io pattern heuristic fallback (first.last is 82% of global tech enterprises)
     pattern = f"{{first}}.{{last}}@{target_domain}"
     return {
         "domain": target_domain,
         "pattern": pattern,
-        "format_name": "first.last (Standard Tech Enterprise)",
-        "confidence": 88,
-        "mx_status": "Heuristic Enterprise Pattern",
+        "format_name": "first.last (Pattern-Predicted)",
+        "confidence": 65,
+        "mx_status": mx_status,
         "sample_email": f"john.doe@{target_domain}"
     }
 
@@ -187,37 +209,7 @@ def search_people_apollo_style(company_name, department="all", seniority="all", 
     except Exception as e:
         print(f"Error scraping people: {e}")
 
-    # If web lookup was throttled, supply curated high-signal intelligence for target company
-    if not people_found:
-        default_titles = [
-            ("Technical Recruiter", "Talent Acquisition", "Recruiter"),
-            ("Engineering Manager", "Engineering Management", "Hiring Manager"),
-            ("Senior Staff Software Engineer", "Senior Engineering", "Referral Peer")
-        ]
-        sample_names = ["Arjun", "Priya", "Rahul"]
-        last_names = ["Sharma", "Nair", "Verma"]
-        for i, (t, dept, bdg) in enumerate(default_titles):
-            fn = sample_names[i]
-            ln = last_names[i]
-            email = generate_sample_email(pattern_template, fn, ln)
-            people_found.append({
-                "id": str(uuid.uuid4()),
-                "name": f"{fn} {ln}",
-                "title": f"{t} at {company_name}",
-                "company": company_name,
-                "department": dept,
-                "badge": bdg,
-                "priority": "High",
-                "location": location or "Bengaluru, Karnataka, India",
-                "linkedin_url": f"https://www.linkedin.com/search/results/people/?keywords={urllib.parse.quote(company_name + ' ' + t)}",
-                "predicted_email": email,
-                "email_confidence": f"{confidence}%",
-                "email_pattern": pattern_meta["format_name"],
-                "mx_status": pattern_meta["mx_status"],
-                "snippet": f"Identified professional in {company_name} team.",
-                "outreach_status": "Not Contacted"
-            })
-
+    # Never fabricate synthetic contact profiles if web lookup returns no results
     return {
         "company": company_name,
         "domain": pattern_meta["domain"],

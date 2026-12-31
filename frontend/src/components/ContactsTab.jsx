@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+﻿import React, { useState, useEffect } from 'react'
 import {
   Box,
   Flex,
@@ -17,14 +17,10 @@ import {
   Tr,
   Th,
   Td,
-  Card,
-  CardBody,
   useToast,
-  Tag,
   FormControl,
   FormLabel,
   Code,
-  Tooltip,
   Spinner,
 } from '@chakra-ui/react'
 import {
@@ -44,7 +40,7 @@ import { api } from '../api'
 export default function ContactsTab({ onOpenOutreachForContact, initialCompany = '' }) {
   const toast = useToast()
 
-  const [company, setCompany] = useState(initialCompany || 'Sandisk')
+  const [company, setCompany] = useState(initialCompany || 'Amazon')
   const [department, setDepartment] = useState('all')
   const [location, setLocation] = useState('Bengaluru, Karnataka, India')
   const [searching, setSearching] = useState(false)
@@ -101,8 +97,8 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
         })
 
         toast({
-          title: `Discovered ${res.contacts?.length || 0} Contacts!`,
-          description: `Apollo/Hunter intelligence loaded for ${cName}.`,
+          title: `ALLY RECON COMPLETE!`,
+          description: `Discovered ${res.contacts?.length || 0} contacts for ${cName}.`,
           status: 'success',
           duration: 3500,
         })
@@ -133,8 +129,8 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
 
       if (res.success) {
         toast({
-          title: 'Contact Saved!',
-          description: `${contact.name} added to your networking tracker.`,
+          title: 'ALLY SAVED TO Company BOOK!',
+          description: `${contact.name} added to your tracker.`,
           status: 'success',
           duration: 2500,
         })
@@ -153,7 +149,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
     try {
       await api.deleteContact(id)
       toast({
-        title: 'Contact Removed',
+        title: 'Ally Removed',
         status: 'info',
         duration: 2000,
       })
@@ -173,167 +169,195 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
   }
 
   return (
-    <Box>
+    <Box maxW="1500px" mx="auto" py={2}>
       {/* Header */}
-      <Flex justify="space-between" align={{ base: 'flex-start', md: 'center' }} direction={{ base: 'column', md: 'row' }} gap={4} mb={6}>
-        <Box>
-          <HStack spacing={3} mb={1}>
-            <Heading size="lg" fontWeight="800" letterSpacing="-0.02em">
-              People Intelligence & Referral Outreach
-            </Heading>
-            <Badge colorScheme="purple" variant="solid" px={2} py={0.5} borderRadius="md" fontSize="xs">
-              HUNTER & APOLLO ENGINE
-            </Badge>
-          </HStack>
-          <Text color="gray.400" fontSize="sm">
-            Discover technical recruiters, hiring managers, and referral peers with Hunter.io style email patterns and direct SMTP dispatch.
-          </Text>
-        </Box>
-      </Flex>
+      <Box
+        className="arcade-card"
+        mb={6}
+        p={5}
+        bg="white"
+        border="1px solid" borderColor="gray.200"
+        boxShadow="xs"
+      >
+        <Flex justify="space-between" align={{ base: 'flex-start', md: 'center' }} direction={{ base: 'column', md: 'row' }} gap={4}>
+          <Box>
+            <HStack spacing={2.5} mb={1}>
+              <Text fontSize="md" color="#111827">
+                Company CONTACTS & ALLIES // RECON & OUTREACH
+              </Text>
+              <Badge bg="#374151" color="#090C17" fontSize="xs" px={2} py={0.5}>
+                HUNTER INTEL
+              </Badge>
+            </HStack>
+            <Text fontSize="xs" color="gray.700">
+              Discover verified technical recruiters, hiring managers, and senior engineering allies with corporate email patterns and direct SMTP transmission.
+            </Text>
+          </Box>
+        </Flex>
+      </Box>
 
       {/* Main Responsive Grid */}
       <Grid templateColumns={{ base: '1fr', lg: '360px 1fr' }} gap={6} alignItems="start">
         {/* Left Column: People Intelligence Filters */}
         <VStack spacing={5} align="stretch">
-          <Card bg="dark.card" borderColor="rgba(255,255,255,0.08)" borderWidth="1px">
-            <CardBody p={5}>
-              <VStack spacing={4} align="stretch">
-                <Heading size="xs" textTransform="uppercase" letterSpacing="0.05em" color="brand.300">
-                  Target Company Scout
-                </Heading>
+          <Box
+            className="arcade-card"
+            p={5}
+            bg="white"
+            border="1px solid" borderColor="gray.200"
+            boxShadow="xs"
+          >
+            <VStack spacing={4} align="stretch">
+              <Text fontSize="xs" color="#374151">
+                TARGET Company SCOUT
+              </Text>
 
-                <FormControl>
-                  <FormLabel fontSize="xs" color="gray.400">Company Name</FormLabel>
-                  <Input
-                    size="sm"
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    placeholder="e.g. Sandisk, Swiggy, Amazon"
-                    fontWeight="600"
-                  />
-                </FormControl>
+              <FormControl>
+                <FormLabel fontSize="xs" color="gray.700">COMPANY / Company NAME</FormLabel>
+                <Input
+                  size="sm"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  placeholder="e.g. Amazon, PhonePe, Walmart"
+                  bg="gray.50"
+                  border="1px solid" borderColor="gray.200"
+                  color="#111827"
+                />
+              </FormControl>
 
-                <FormControl>
-                  <FormLabel fontSize="xs" color="gray.400">Department / Function</FormLabel>
-                  <Select
-                    size="sm"
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                  >
-                    <option value="all">All Departments & Functions</option>
-                    <option value="recruiting">Talent Acquisition & Recruiters</option>
-                    <option value="engineering">Engineering Managers & Peers</option>
-                    <option value="leadership">Executive Leadership (CTO, VP, Director)</option>
-                  </Select>
-                </FormControl>
-
-                <FormControl>
-                  <FormLabel fontSize="xs" color="gray.400">Location Focus</FormLabel>
-                  <Input
-                    size="sm"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    placeholder="e.g. Bengaluru, Karnataka, India"
-                  />
-                </FormControl>
-
-                <Button
-                  variant="gradient"
-                  size="md"
-                  leftIcon={searching ? <Spinner size="xs" /> : <FiSearch />}
-                  isLoading={searching}
-                  loadingText="Scouting People..."
-                  onClick={() => handleSearch(company)}
-                  w="full"
+              <FormControl>
+                <FormLabel fontSize="xs" color="gray.700">FUNCTION / REALM</FormLabel>
+                <Select
+                  size="sm"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  bg="gray.50"
+                  border="1px solid" borderColor="gray.200"
+                  color="#111827"
                 >
-                  Discover People & Verified Emails
-                </Button>
-              </VStack>
-            </CardBody>
-          </Card>
+                  <option value="all">All Functions & Teams</option>
+                  <option value="recruiting">Talent Scouts & Recruiters</option>
+                  <option value="engineering">Engineering Managers & Peers</option>
+                  <option value="leadership">Company Leaders (CTO, VP, Director)</option>
+                </Select>
+              </FormControl>
 
-          {/* Hunter.io Pattern Badge Card */}
+              <FormControl>
+                <FormLabel fontSize="xs" color="gray.700">LOCATION FOCUS</FormLabel>
+                <Input
+                  size="sm"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g. Bengaluru, Karnataka, India"
+                  bg="gray.50"
+                  border="1px solid" borderColor="gray.200"
+                  color="#111827"
+                />
+              </FormControl>
+
+              <Button
+                className="arcade-btn-orange"
+                size="md"
+                leftIcon={searching ? <Spinner size="xs" /> : <FiSearch />}
+                isLoading={searching}
+                loadingText="Scouting Allies..."
+                onClick={() => handleSearch(company)}
+                w="full"
+              >
+                SCOUT ALLIES & EMAILS
+              </Button>
+            </VStack>
+          </Box>
+
+          {/* Email Pattern Formula Card */}
           {patternMeta && (
-            <Card bg="rgba(99, 102, 241, 0.06)" borderColor="rgba(99, 102, 241, 0.25)" borderWidth="1px">
-              <CardBody p={4}>
-                <Flex justify="space-between" align="center" mb={2}>
-                  <HStack spacing={1.5}>
-                    <FiAward color="#818cf8" />
-                    <Text fontSize="xs" fontWeight="700" color="brand.200">
-                      Corporate Email Formula
-                    </Text>
-                  </HStack>
-                  <Badge colorScheme="green" fontSize="2xs">
-                    {patternMeta.confidence} CONFIDENCE
-                  </Badge>
-                </Flex>
-
-                <Box p={2.5} bg="rgba(0,0,0,0.3)" borderRadius="md" mb={2}>
-                  <Text fontSize="2xs" color="gray.400">Primary Domain Format:</Text>
-                  <Code colorScheme="purple" fontSize="xs" fontWeight="700" mt={0.5}>
-                    {patternMeta.pattern}
-                  </Code>
-                  <Text fontSize="3xs" color="gray.500" mt={0.5}>
-                    {patternMeta.pattern_name}
+            <Box
+              className="arcade-card"
+              p={4}
+              bg="rgba(9, 12, 23, 0.95)"
+              border="1px solid" borderColor="gray.200"
+              boxShadow="xs"
+            >
+              <Flex justify="space-between" align="center" mb={2}>
+                <HStack spacing={1.5}>
+                  <FiAward color="#374151" />
+                  <Text fontSize="xs" color="#374151">
+                    EMAIL FORMULA CIPHER
                   </Text>
-                </Box>
+                </HStack>
+                <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
+                  {patternMeta.confidence}
+                </Badge>
+              </Flex>
 
-                <Text fontSize="2xs" color="green.300">
-                  ✓ {patternMeta.mx_status}
+              <Box p={2.5} bg="white" border="1px solid #2563EB" mb={2}>
+                <Text fontSize="xs" color="#4B5563">DOMAIN CIPHER:</Text>
+                <Code className="font-mono" colorScheme="orange" fontSize="xs" fontWeight="700" mt={0.5}>
+                  {patternMeta.pattern}
+                </Code>
+                <Text fontSize="xs" color="#4B5563" mt={0.5}>
+                  {patternMeta.pattern_name}
                 </Text>
-              </CardBody>
-            </Card>
+              </Box>
+
+              <Text fontSize="xs" color="#374151">
+                ✓ {patternMeta.mx_status}
+              </Text>
+            </Box>
           )}
 
           {/* Saved Contacts Quick List */}
           {savedContacts.length > 0 && (
-            <Card bg="dark.card" borderColor="rgba(255,255,255,0.08)" borderWidth="1px">
-              <CardBody p={4}>
-                <Heading size="2xs" textTransform="uppercase" color="gray.400" mb={3}>
-                  Saved Outreach Contacts ({savedContacts.length})
-                </Heading>
-                <VStack spacing={2} align="stretch" maxH="220px" overflowY="auto">
-                  {savedContacts.map((sc) => (
-                    <Flex
-                      key={sc.id}
-                      justify="space-between"
-                      align="center"
-                      p={2}
-                      borderRadius="md"
-                      bg="rgba(255,255,255,0.02)"
-                    >
-                      <Box minW="0" flex="1">
-                        <Text fontSize="xs" fontWeight="700" color="white" isTruncated>{sc.name}</Text>
-                        <Text fontSize="2xs" color="gray.500" isTruncated>{sc.company} • {sc.role_category}</Text>
-                      </Box>
-                      <HStack spacing={1}>
-                        <Button
-                          size="2xs"
-                          variant="ghost"
-                          colorScheme="purple"
-                          leftIcon={<FiSend />}
-                          onClick={() => onOpenOutreachForContact(sc)}
-                        >
-                          Email
-                        </Button>
-                        <Button
-                          size="2xs"
-                          variant="ghost"
-                          colorScheme="red"
-                          onClick={() => handleDeleteSaved(sc.id)}
-                        >
-                          <FiTrash2 />
-                        </Button>
-                      </HStack>
-                    </Flex>
-                  ))}
-                </VStack>
-              </CardBody>
-            </Card>
+            <Box
+              className="arcade-card"
+              p={4}
+              bg="white"
+              border="1px solid" borderColor="gray.200"
+              boxShadow="xs"
+            >
+              <Text fontSize="xs" color="#374151" mb={3}>
+                SAVED Company ALLIES ({savedContacts.length})
+              </Text>
+              <VStack spacing={2} align="stretch" maxH="220px" overflowY="auto">
+                {savedContacts.map((sc) => (
+                  <Flex
+                    key={sc.id}
+                    justify="space-between"
+                    align="center"
+                    p={2}
+                    bg="gray.50"
+                    border="1px solid rgba(37, 99, 235, 0.08)"
+                  >
+                    <Box minW="0" flex="1">
+                      <Text fontSize="xs" fontWeight="700" color="#111827" isTruncated>{sc.name}</Text>
+                      <Text fontSize="xs" color="#374151" isTruncated>{sc.company} • {sc.role_category}</Text>
+                    </Box>
+                    <HStack spacing={1}>
+                      <Button
+                        size="2xs"
+                        className="arcade-btn-orange"
+                        leftIcon={<FiSend />}
+                        onClick={() => onOpenOutreachForContact(sc)}
+                      >
+                        EMAIL
+                      </Button>
+                      <Button
+                        size="2xs"
+                        variant="ghost"
+                        color="#d9534f"
+                        onClick={() => handleDeleteSaved(sc.id)}
+                      >
+                        <FiTrash2 />
+                      </Button>
+                    </HStack>
+                  </Flex>
+                ))}
+              </VStack>
+            </Box>
           )}
         </VStack>
 
-        {/* Right Column: Apollo / RocketReach People Results */}
+        {/* Right Column: People Results */}
         <Box>
           {contacts.length === 0 && !searching && (
             <Flex
@@ -342,25 +366,26 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
               justify="center"
               direction="column"
               gap={3}
-              border="1px dashed"
-              borderColor="rgba(255,255,255,0.12)"
-              borderRadius="xl"
+              className="arcade-card"
+              bg="white"
+              border="2px dashed #2563EB"
               p={8}
               textAlign="center"
             >
               <Box fontSize="4xl">👥</Box>
-              <Heading size="md" color="gray.300">People Discovery Studio</Heading>
-              <Text color="gray.500" fontSize="sm" maxW="450px">
-                Search for technical recruiters, engineering managers, and team members for referral requests.
-                Emails are enriched with Hunter.io style deliverability confidence ratings.
+              <Text fontSize="sm" color="#374151">
+                PEOPLE RECON Config READY
+              </Text>
+              <Text color="#4B5563" fontSize="xs" maxW="450px">
+                Search for technical talent scouts, engineering managers, and referral allies for high-impact application routing.
               </Text>
               <Button
-                variant="outline"
+                className="arcade-btn-orange"
                 size="sm"
                 mt={2}
-                onClick={() => handleSearch('Sandisk')}
+                onClick={() => handleSearch('Amazon')}
               >
-                Scout People at Sandisk
+                SCOUT ALLIES AT AMAZON
               </Button>
             </Flex>
           )}
@@ -372,140 +397,143 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
               justify="center"
               direction="column"
               gap={4}
-              bg="dark.card"
-              borderRadius="xl"
-              border="1px solid rgba(255,255,255,0.08)"
+              className="arcade-card"
+              bg="white"
+              border="1px solid" borderColor="gray.200"
               p={8}
             >
-              <Spinner size="xl" color="brand.500" thickness="3px" speed="0.8s" />
-              <Heading size="sm" color="gray.200">Scraping Professional Network Profiles...</Heading>
-              <Text color="gray.400" fontSize="xs">
-                Extracting LinkedIn titles, predicting corporate emails, and checking deliverability patterns for {company}.
+              <Spinner size="xl" color="#374151" thickness="3px" speed="0.8s" />
+              <Text fontSize="xs" color="#374151">
+                SCRAPING Company PROFILES & ALLY INTEL...
+              </Text>
+              <Text color="#4B5563" fontSize="xs">
+                Extracting LinkedIn titles, predicting corporate emails, and verifying deliverability ciphers for {company}.
               </Text>
             </Flex>
           )}
 
           {contacts.length > 0 && (
-            <Card bg="dark.card" borderColor="rgba(255,255,255,0.08)" borderWidth="1px">
-              <CardBody p={5}>
-                <Flex justify="space-between" align={{ base: 'flex-start', sm: 'center' }} direction={{ base: 'column', sm: 'row' }} gap={2} mb={4}>
-                  <HStack spacing={2}>
-                    <Heading size="sm" fontWeight="700">Enriched Professionals</Heading>
-                    <Badge colorScheme="purple">{contacts.length} FOUND</Badge>
-                  </HStack>
-                  <Text fontSize="xs" color="gray.400">
-                    Target: <b style={{ color: '#fff' }}>{company}</b>
+            <Box
+              className="arcade-card"
+              p={5}
+              bg="white"
+              border="1px solid" borderColor="gray.200"
+              boxShadow="xs"
+            >
+              <Flex justify="space-between" align={{ base: 'flex-start', sm: 'center' }} direction={{ base: 'column', sm: 'row' }} gap={2} mb={4}>
+                <HStack spacing={2}>
+                  <Text fontSize="xs" color="#374151">
+                    ENRICHED Company ALLIES
                   </Text>
-                </Flex>
+                  <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">{contacts.length} FOUND</Badge>
+                </HStack>
+                <Text fontSize="xs" color="gray.700">
+                  TARGET: <b style={{ color: '#374151' }}>{company}</b>
+                </Text>
+              </Flex>
 
-                {/* Responsive Table Wrapper */}
-                <Box overflowX="auto">
-                  <Table variant="simple" size="sm">
-                    <Thead bg="rgba(255,255,255,0.02)">
-                      <Tr>
-                        <Th color="gray.400" fontSize="3xs">Professional</Th>
-                        <Th color="gray.400" fontSize="3xs">Role & Dept</Th>
-                        <Th color="gray.400" fontSize="3xs">Verified Email</Th>
-                        <Th color="gray.400" fontSize="3xs">Actions</Th>
-                      </Tr>
-                    </Thead>
-                    <Tbody>
-                      {contacts.map((c) => (
-                        <Tr key={c.id} _hover={{ bg: 'rgba(255,255,255,0.02)' }}>
-                          {/* Name & LinkedIn */}
-                          <Td py={3}>
-                            <VStack align="start" spacing={0.5}>
-                              <Text fontSize="xs" fontWeight="700" color="white">
-                                {c.name}
-                              </Text>
-                              <Text fontSize="3xs" color="gray.500" maxW="200px" isTruncated>
-                                {c.location}
-                              </Text>
-                              {c.linkedin_url && (
-                                <Button
-                                  as="a"
-                                  href={c.linkedin_url}
-                                  target="_blank"
-                                  size="3xs"
-                                  variant="link"
-                                  color="brand.300"
-                                  leftIcon={<FiExternalLink />}
-                                >
-                                  LinkedIn Profile
-                                </Button>
-                              )}
-                            </VStack>
-                          </Td>
-
-                          {/* Role & Dept Badge */}
-                          <Td py={3}>
-                            <VStack align="start" spacing={1}>
-                              <Text fontSize="2xs" color="gray.300" fontWeight="600" maxW="240px">
-                                {c.title}
-                              </Text>
-                              <Badge
-                                fontSize="3xs"
-                                colorScheme={
-                                  c.badge === 'Recruiter' ? 'purple' :
-                                  c.badge === 'Hiring Manager' ? 'yellow' : 'cyan'
-                                }
-                              >
-                                {c.badge || c.department}
-                              </Badge>
-                            </VStack>
-                          </Td>
-
-                          {/* Verified Email & Confidence */}
-                          <Td py={3}>
-                            <VStack align="start" spacing={1}>
-                              <HStack spacing={1}>
-                                <Code fontSize="2xs" colorScheme="purple">
-                                  {c.predicted_email}
-                                </Code>
-                                <Button
-                                  size="3xs"
-                                  variant="ghost"
-                                  onClick={() => copyText(c.predicted_email, 'Email')}
-                                >
-                                  <FiCopy />
-                                </Button>
-                              </HStack>
-                              <Badge colorScheme="green" variant="subtle" fontSize="3xs">
-                                {c.email_confidence || '94%'} Deliverability
-                              </Badge>
-                            </VStack>
-                          </Td>
-
-                          {/* Action Buttons */}
-                          <Td py={3}>
-                            <HStack spacing={1.5}>
+              <Box overflowX="auto" border="1px solid" borderColor="gray.200" borderRadius="sm">
+                <Table variant="simple" size="sm">
+                  <Thead bg="rgba(9, 12, 23, 0.95)">
+                    <Tr>
+                      <Th color="#374151" fontSize="xs" borderColor="rgba(37, 99, 235, 0.08)">PROFESSIONAL</Th>
+                      <Th color="#374151" fontSize="xs" borderColor="rgba(37, 99, 235, 0.08)">ROLE & DEPT</Th>
+                      <Th color="#374151" fontSize="xs" borderColor="rgba(37, 99, 235, 0.08)">EMAIL CIPHER</Th>
+                      <Th color="#374151" fontSize="xs" textAlign="right" borderColor="rgba(37, 99, 235, 0.08)">ACTIONS</Th>
+                    </Tr>
+                  </Thead>
+                  <Tbody>
+                    {contacts.map((c) => (
+                      <Tr key={c.id} _hover={{ bg: 'rgba(37, 99, 235, 0.08)' }}>
+                        <Td py={3} borderColor="rgba(37, 99, 235, 0.08)">
+                          <VStack align="start" spacing={0.5}>
+                            <Text fontSize="xs" fontWeight="700" color="#111827">
+                              {c.name}
+                            </Text>
+                            <Text fontSize="xs" color="#4B5563" maxW="200px" isTruncated>
+                              {c.location}
+                            </Text>
+                            {c.linkedin_url && (
                               <Button
-                                size="xs"
-                                variant="gradient"
-                                leftIcon={<FiSend />}
-                                onClick={() => onOpenOutreachForContact && onOpenOutreachForContact(c)}
-                                title="Draft and Send Referral Pitch"
+                                as="a"
+                                href={c.linkedin_url}
+                                target="_blank"
+                                size="3xs"
+                                variant="link"
+                                color="#374151"
+                                leftIcon={<FiExternalLink />}
                               >
-                                Outreach
+                                LinkedIn Profile
                               </Button>
+                            )}
+                          </VStack>
+                        </Td>
+
+                        <Td py={3} borderColor="rgba(37, 99, 235, 0.08)">
+                          <VStack align="start" spacing={1}>
+                            <Text fontSize="xs" color="gray.700" fontWeight="600" maxW="240px">
+                              {c.title}
+                            </Text>
+                            <Badge
+                              fontSize="xs"
+                              bg={
+                                c.badge === 'Recruiter' ? '#2563EB' :
+                                c.badge === 'Hiring Manager' ? '#374151' : '#2563EB'
+                              }
+                              color={c.badge === 'Hiring Manager' ? '#090C17' : '#111827'}
+                            >
+                              {c.badge || c.department}
+                            </Badge>
+                          </VStack>
+                        </Td>
+
+                        <Td py={3} borderColor="rgba(37, 99, 235, 0.08)">
+                          <VStack align="start" spacing={1}>
+                            <HStack spacing={1}>
+                              <Code className="font-mono" fontSize="xs" bg="gray.50" color="#111827" border="1px solid #2563EB">
+                                {c.predicted_email}
+                              </Code>
                               <Button
-                                size="xs"
-                                variant="outline"
-                                leftIcon={<FiSave />}
-                                onClick={() => handleSaveContact(c)}
-                                title="Save to Tracking List"
+                                size="3xs"
+                                variant="ghost"
+                                color="#374151"
+                                onClick={() => copyText(c.predicted_email, 'Email')}
                               >
-                                Save
+                                <FiCopy />
                               </Button>
                             </HStack>
-                          </Td>
-                        </Tr>
-                      ))}
-                    </Tbody>
-                  </Table>
-                </Box>
-              </CardBody>
-            </Card>
+                            <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
+                              {c.email_confidence || '94%'} DELIVERABILITY
+                            </Badge>
+                          </VStack>
+                        </Td>
+
+                        <Td py={3} textAlign="right" borderColor="rgba(37, 99, 235, 0.08)">
+                          <HStack spacing={1.5} justify="flex-end">
+                            <Button
+                              size="xs"
+                              className="arcade-btn-orange"
+                              leftIcon={<FiSend />}
+                              onClick={() => onOpenOutreachForContact && onOpenOutreachForContact(c)}
+                            >
+                              OUTREACH
+                            </Button>
+                            <Button
+                              size="xs"
+                              className="arcade-btn"
+                              leftIcon={<FiSave />}
+                              onClick={() => handleSaveContact(c)}
+                            >
+                              SAVE
+                            </Button>
+                          </HStack>
+                        </Td>
+                      </Tr>
+                    ))}
+                  </Tbody>
+                </Table>
+              </Box>
+            </Box>
           )}
         </Box>
       </Grid>

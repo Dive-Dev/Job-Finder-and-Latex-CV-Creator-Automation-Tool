@@ -41,6 +41,9 @@ services:
       - WEBHOOK_URL=http://localhost:5678/
       - GENERIC_TIMEZONE=Asia/Kolkata
       - N8N_DEFAULT_BINARY_DATA_MODE=filesystem
+      - JOBPULSE_API_URL=http://app:5000
+      - JOBPULSE_WEBHOOK_SECRET=${JOBPULSE_WEBHOOK_SECRET:-}
+      - JOBPULSE_NOTIFY_EMAIL=${JOBPULSE_NOTIFY_EMAIL:-}
     volumes:
       - n8n_data:/home/node/.n8n
       - ./n8n/workflows:/home/node/workflows

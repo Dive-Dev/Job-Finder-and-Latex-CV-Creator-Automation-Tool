@@ -1,0 +1,5 @@
+2026/12/31-00:02:12.809 3cf8 Recovering log #35
+2026/12/31-00:02:12.809 3cf8 Level-0 table #37: started
+2026/12/31-00:02:12.819 3cf8 Level-0 table #37: 456 bytes OK
+2026/12/31-00:02:12.834 3cf8 Delete type=0 #35
+2026/12/31-00:02:12.834 3cf8 Delete type=3 #33

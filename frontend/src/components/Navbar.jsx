@@ -1,4 +1,4 @@
-import React from 'react'
+﻿import React from 'react'
 import {
   Box,
   Flex,
@@ -148,11 +148,11 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddJob }) {
               <Heading size="sm" fontWeight="800" letterSpacing="-0.03em" color="white">
                 JobPulse AI
               </Heading>
-              <Badge colorScheme="purple" variant="solid" fontSize="3xs" px={1.5} py={0.5} borderRadius="sm">
+              <Badge colorScheme="purple" variant="solid" fontSize="xs" px={1.5} py={0.5} borderRadius="sm">
                 STUDIO PRO
               </Badge>
             </Flex>
-            <Text fontSize="3xs" color="gray.400" fontWeight="500">
+            <Text fontSize="xs" color="#4B5563" fontWeight="500">
               Executive Career Automation Suite
             </Text>
           </Box>
@@ -229,12 +229,12 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddJob }) {
                 >
                   {item.label}
                   {item.isNew && (
-                    <Badge ml={1.5} colorScheme="green" fontSize="3xs" px={1} py={0} borderRadius="xs">
+                    <Badge ml={1.5} colorScheme="green" fontSize="xs" px={1} py={0} borderRadius="xs">
                       NEW
                     </Badge>
                   )}
                   {item.isSpecial && !isActive && (
-                    <Badge ml={1.5} colorScheme="purple" fontSize="3xs" px={1} py={0} borderRadius="xs">
+                    <Badge ml={1.5} colorScheme="purple" fontSize="xs" px={1} py={0} borderRadius="xs">
                       AGENT
                     </Badge>
                   )}
@@ -249,7 +249,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddJob }) {
       <Drawer isOpen={isMobileNavOpen} placement="left" onClose={onCloseMobileNav}>
         <DrawerOverlay backdropFilter="blur(12px)" bg="blackAlpha.700" />
         <DrawerContent bg="#0f131d" borderRight="1px solid rgba(255,255,255,0.08)" color="gray.100">
-          <DrawerCloseButton color="gray.400" />
+          <DrawerCloseButton color="#4B5563" />
           <DrawerHeader pt={6} pb={3} borderBottom="1px solid rgba(255,255,255,0.06)">
             <HStack spacing={2.5}>
               <Flex
@@ -267,7 +267,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddJob }) {
               </Flex>
               <Box>
                 <Heading size="xs" color="white" fontWeight="800">JobPulse AI</Heading>
-                <Text fontSize="3xs" color="gray.400">Navigation Menu</Text>
+                <Text fontSize="xs" color="#4B5563">Navigation Menu</Text>
               </Box>
             </HStack>
           </DrawerHeader>
@@ -276,7 +276,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddJob }) {
             <VStack spacing={5} align="stretch">
               {navWorkspaces.map((workspace, wIdx) => (
                 <Box key={wIdx}>
-                  <Text fontSize="3xs" fontWeight="700" textTransform="uppercase" letterSpacing="0.08em" color="gray.500" mb={2} px={2}>
+                  <Text fontSize="xs" fontWeight="700" textTransform="uppercase" letterSpacing="0.08em" color="#4B5563" mb={2} px={2}>
                     {workspace.group}
                   </Text>
                   <VStack spacing={1} align="stretch">
@@ -302,12 +302,12 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddJob }) {
                           _hover={{ bg: 'rgba(255, 255, 255, 0.05)', color: 'white' }}
                         >
                           <HStack spacing={2.5}>
-                            <IconComponent color={isActive ? '#818cf8' : '#9ca3af'} />
+                            <IconComponent color={isActive ? '#818cf8' : '#4B5563'} />
                             <Text fontSize="xs" fontWeight={isActive ? '700' : '500'}>
                               {item.label}
                             </Text>
                             {item.isNew && (
-                              <Badge colorScheme="green" fontSize="3xs" px={1} borderRadius="xs">
+                              <Badge colorScheme="green" fontSize="xs" px={1} borderRadius="xs">
                                 NEW
                               </Badge>
                             )}

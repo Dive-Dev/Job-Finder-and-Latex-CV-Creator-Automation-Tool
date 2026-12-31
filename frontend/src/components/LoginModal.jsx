@@ -24,10 +24,18 @@ import { api } from '../api'
 
 export default function LoginModal({ isOpen, onClose, currentUser, onLoginSuccess }) {
   const toast = useToast()
-  const [name, setName] = useState(currentUser?.name || 'Alex Morgan')
-  const [email, setEmail] = useState(currentUser?.email || 'alex.morgan@email.com')
-  const [title, setTitle] = useState(currentUser?.title || 'Senior Full-Stack & Systems Engineer')
+  const [name, setName] = useState(currentUser?.name || '')
+  const [email, setEmail] = useState(currentUser?.email || '')
+  const [title, setTitle] = useState(currentUser?.title || '')
   const [loading, setLoading] = useState(false)
+
+  React.useEffect(() => {
+    if (currentUser) {
+      setName(currentUser.name || '')
+      setEmail(currentUser.email || '')
+      setTitle(currentUser.title || '')
+    }
+  }, [currentUser])
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -42,7 +50,7 @@ export default function LoginModal({ isOpen, onClose, currentUser, onLoginSucces
         localStorage.setItem('jobpulse_user_id', res.user_id || 'default')
         localStorage.setItem('jobpulse_user_name', name)
         toast({
-          title: `Welcome back, ${name}!`,
+          title: `WELCOME BACK, ${name.toUpperCase()}!`,
           description: `Logged in as ${title}. Candidate AI Persona activated.`,
           status: 'success',
           duration: 3000,
@@ -68,115 +76,95 @@ export default function LoginModal({ isOpen, onClose, currentUser, onLoginSucces
   return (
     <Modal isOpen={isOpen} onClose={onClose} isCentered size="md">
       <ModalOverlay backdropFilter="blur(14px)" bg="blackAlpha.800" />
-      <ModalContent bg="#0f131d" border="1px solid rgba(82, 95, 225, 0.35)" color="#FFF6F4" borderRadius="xl">
+      <ModalContent
+        bg="white"
+        border="1px solid" borderColor="gray.200"
+        boxShadow="xs"
+        color="#111827"
+      >
         <form onSubmit={handleLogin}>
-          <ModalHeader pt={6} pb={3} borderBottom="1px solid rgba(255, 255, 255, 0.08)">
+          <ModalHeader pt={6} pb={3} borderBottom="2px solid #2563EB">
             <HStack spacing={2.5}>
-              <Box p={2} borderRadius="lg" bg="rgba(82, 95, 225, 0.2)" color="#525FE1" fontSize="lg">
+              <Box
+                p={2}
+                border="1px solid" borderColor="gray.200"
+                bg="rgba(37, 99, 235, 0.08)"
+                color="#374151"
+                boxShadow="xs"
+              >
                 <FiUser />
               </Box>
               <Box>
                 <HStack spacing={2}>
-                  <Text fontSize="sm" fontWeight="800">
-                    Candidate Simple Login
+                  <Text fontSize="xs" color="#111827">
+                    [INSERT COIN] CHOOSE Candidate
                   </Text>
-                  <Badge bg="rgba(248, 111, 3, 0.2)" color="#F86F03" fontSize="3xs" px={1.5}>
-                    ONE-STEP
+                  <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={1.5}>
+                    P1 READY
                   </Badge>
                 </HStack>
-                <Text fontSize="3xs" color="gray.400">
-                  Switch identity or log in to personalize your job finding studio.
+                <Text fontSize="xs" color="#4B5563">
+                  Switch avatar or authenticate to personalize your JobPulse arcade.
                 </Text>
               </Box>
             </HStack>
           </ModalHeader>
-          <ModalCloseButton color="gray.400" />
+          <ModalCloseButton color="#374151" />
 
           <ModalBody py={5}>
             <VStack spacing={4} align="stretch">
               <FormControl isRequired>
-                <FormLabel fontSize="2xs" color="gray.400" mb={1}>Your Name</FormLabel>
+                <FormLabel fontSize="xs" color="#374151" mb={1}>Candidate NAME</FormLabel>
                 <Input
                   size="sm"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Alex Morgan"
-                  bg="rgba(10, 13, 20, 0.8)"
-                  borderColor="rgba(255, 255, 255, 0.12)"
+                  placeholder="e.g. Divesh S"
+                  bg="gray.50"
+                  border="1px solid" borderColor="gray.200"
+                  color="#111827"
                 />
               </FormControl>
 
               <FormControl>
-                <FormLabel fontSize="2xs" color="gray.400" mb={1}>Email Address</FormLabel>
+                <FormLabel fontSize="xs" color="#374151" mb={1}>COMM TRANSMISSION (EMAIL)</FormLabel>
                 <Input
                   size="sm"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. alex@example.com"
-                  bg="rgba(10, 13, 20, 0.8)"
-                  borderColor="rgba(255, 255, 255, 0.12)"
+                  placeholder="e.g. diveshswork@gmail.com"
+                  bg="gray.50"
+                  border="1px solid" borderColor="gray.200"
+                  color="#111827"
                 />
               </FormControl>
 
               <FormControl>
-                <FormLabel fontSize="2xs" color="gray.400" mb={1}>Current or Target Title</FormLabel>
+                <FormLabel fontSize="xs" color="#374151" mb={1}>Candidate CLASS / TITLE</FormLabel>
                 <Input
                   size="sm"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Senior Full-Stack & Systems Engineer"
-                  bg="rgba(10, 13, 20, 0.8)"
-                  borderColor="rgba(255, 255, 255, 0.12)"
+                  placeholder="e.g. Software Engineer / Backend Developer"
+                  bg="gray.50"
+                  border="1px solid" borderColor="gray.200"
+                  color="#111827"
                 />
               </FormControl>
 
-              <Divider borderColor="rgba(255, 255, 255, 0.08)" />
-
-              {/* Quick Select demo personas */}
-              <Box>
-                <Text fontSize="3xs" color="gray.500" fontWeight="700" textTransform="uppercase" mb={2}>
-                  Quick Switch Demo Personas
-                </Text>
-                <HStack spacing={2}>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    fontSize="3xs"
-                    onClick={() => handleQuickDemo('Alex Morgan', 'Senior Full-Stack & Systems Engineer', 'alex.morgan@email.com')}
-                  >
-                    Alex Morgan (Sr Systems)
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    fontSize="3xs"
-                    onClick={() => handleQuickDemo('Priya Sharma', 'Staff AI/ML Platform Engineer', 'priya.sharma@tech.io')}
-                  >
-                    Priya Sharma (Staff ML)
-                  </Button>
-                </HStack>
-              </Box>
+              <Text fontSize="xs" color="#4B5563">
+                Your profile details are stored locally in your workspace database.
+              </Text>
             </VStack>
           </ModalBody>
 
-          <ModalFooter borderTop="1px solid rgba(255, 255, 255, 0.08)" py={3}>
-            <HStack spacing={3} w="full" justify="flex-end">
-              <Button size="sm" variant="ghost" onClick={onClose} fontSize="xs">
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                bgGradient="linear(to-r, #525FE1 0%, #F86F03 100%)"
-                color="white"
-                _hover={{ bgGradient: 'linear(to-r, #424cb8 0%, #FFA41B 100%)' }}
-                leftIcon={<FiLogIn />}
-                isLoading={loading}
-                type="submit"
-                fontSize="xs"
-              >
-                Log In & Activate Persona
-              </Button>
-            </HStack>
+          <ModalFooter borderTop="2px solid #2563EB">
+            <Button size="sm" variant="ghost" fontSize="xs" color="#4B5563" mr={3} onClick={onClose}>
+              CANCEL
+            </Button>
+            <Button type="submit" size="sm" className="arcade-btn-orange" isLoading={loading} leftIcon={<FiLogIn />}>
+              START GAME (LOGIN)
+            </Button>
           </ModalFooter>
         </form>
       </ModalContent>

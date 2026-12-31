@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import {
   Modal,
   ModalOverlay,
@@ -16,6 +16,7 @@ import {
   FormControl,
   FormLabel,
   useToast,
+  Text,
 } from '@chakra-ui/react'
 import { api } from '../api'
 
@@ -43,7 +44,7 @@ export default function NewJobModal({ isOpen, onClose, onJobAdded }) {
         notes,
       })
       if (res.success) {
-        toast({ title: 'Opportunity added to pipeline!', status: 'success', duration: 2500 })
+        toast({ title: 'NEW Job ADDED TO PIPELINE!', status: 'success', duration: 2500 })
         onJobAdded()
         onClose()
         setTitle('')
@@ -52,43 +53,80 @@ export default function NewJobModal({ isOpen, onClose, onJobAdded }) {
         setNotes('')
       }
     } catch (err) {
-      toast({ title: 'Failed adding job', description: err.message, status: 'error' })
+      toast({ title: 'Failed adding Job', description: err.message, status: 'error' })
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="lg">
-      <ModalOverlay backdropFilter="blur(8px)" bg="blackAlpha.700" />
-      <ModalContent bg="#111726" border="1px solid rgba(255,255,255,0.1)" borderRadius="xl">
-        <ModalHeader color="white" borderBottom="1px solid rgba(255,255,255,0.08)" fontSize="md">
-          ➕ Track New Job Opportunity
+    <Modal isOpen={isOpen} onClose={onClose} size="lg" isCentered>
+      <ModalOverlay backdropFilter="blur(8px)" bg="blackAlpha.800" />
+      <ModalContent
+        bg="white"
+        border="1px solid" borderColor="gray.200"
+        boxShadow="xs"
+        color="#111827"
+      >
+        <ModalHeader borderBottom="2px solid #2563EB" color="#374151">
+          <Text fontSize="sm">
+            + TRACK NEW Job OPPORTUNITY
+          </Text>
         </ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton color="#374151" />
 
         <form onSubmit={handleSubmit}>
-          <ModalBody py={4}>
-            <VStack spacing={3} align="stretch">
+          <ModalBody py={5}>
+            <VStack spacing={3.5} align="stretch">
               <HStack spacing={3}>
                 <FormControl isRequired>
-                  <FormLabel fontSize="xs" color="gray.300" mb={1}>Role Title</FormLabel>
-                  <Input size="sm" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Senior Software Engineer" />
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>ROLE / Job TITLE</FormLabel>
+                  <Input
+                    size="sm"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. SDE-1, Backend Engineer"
+                    bg="gray.50"
+                    border="1px solid" borderColor="gray.200"
+                    color="#111827"
+                  />
                 </FormControl>
                 <FormControl isRequired>
-                  <FormLabel fontSize="xs" color="gray.300" mb={1}>Company</FormLabel>
-                  <Input size="sm" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="e.g. Sandisk" />
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>Company / COMPANY</FormLabel>
+                  <Input
+                    size="sm"
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
+                    placeholder="e.g. Amazon, PhonePe, Walmart"
+                    bg="gray.50"
+                    border="1px solid" borderColor="gray.200"
+                    color="#111827"
+                  />
                 </FormControl>
               </HStack>
 
               <HStack spacing={3}>
                 <FormControl flex={2}>
-                  <FormLabel fontSize="xs" color="gray.300" mb={1}>Location</FormLabel>
-                  <Input size="sm" value={location} onChange={(e) => setLocation(e.target.value)} />
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>REALM / LOCATION</FormLabel>
+                  <Input
+                    size="sm"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    bg="gray.50"
+                    border="1px solid" borderColor="gray.200"
+                    color="#111827"
+                  />
                 </FormControl>
                 <FormControl flex={1.2}>
-                  <FormLabel fontSize="xs" color="gray.300" mb={1}>Initial Status</FormLabel>
-                  <Select size="sm" value={status} onChange={(e) => setStatus(e.target.value)}>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>INITIAL STAGE</FormLabel>
+                  <Select
+                    size="sm"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    bg="gray.50"
+                    border="1px solid" borderColor="gray.200"
+                    color="#111827"
+                  >
                     <option value="Wishlist">Wishlist</option>
                     <option value="Applied">Applied</option>
                     <option value="Interviewing">Interviewing</option>
@@ -97,23 +135,40 @@ export default function NewJobModal({ isOpen, onClose, onJobAdded }) {
               </HStack>
 
               <FormControl>
-                <FormLabel fontSize="xs" color="gray.300" mb={1}>Job Posting URL</FormLabel>
-                <Input size="sm" value={jobUrl} onChange={(e) => setJobUrl(e.target.value)} placeholder="https://..." />
+                <FormLabel fontSize="xs" color="#374151" mb={1}>Job URL (CAREERS PORTAL)</FormLabel>
+                <Input
+                  size="sm"
+                  value={jobUrl}
+                  onChange={(e) => setJobUrl(e.target.value)}
+                  placeholder="https://..."
+                  bg="gray.50"
+                  border="1px solid" borderColor="gray.200"
+                  color="#111827"
+                />
               </FormControl>
 
               <FormControl>
-                <FormLabel fontSize="xs" color="gray.300" mb={1}>Private Notes</FormLabel>
-                <Textarea size="sm" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Referral details, deadlines, salary range..." />
+                <FormLabel fontSize="xs" color="#374151" mb={1}>STRATEGY & NOTES</FormLabel>
+                <Textarea
+                  size="sm"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Referral contact, recruiter link, salary targets..."
+                  bg="gray.50"
+                  border="1px solid" borderColor="gray.200"
+                  color="#111827"
+                />
               </FormControl>
             </VStack>
           </ModalBody>
 
-          <ModalFooter borderTop="1px solid rgba(255,255,255,0.08)">
-            <Button size="sm" variant="ghost" mr={3} onClick={onClose}>
-              Cancel
+          <ModalFooter borderTop="2px solid #2563EB">
+            <Button size="sm" variant="ghost" fontSize="xs" color="#4B5563" mr={3} onClick={onClose}>
+              CANCEL
             </Button>
-            <Button type="submit" variant="gradient" size="sm" isLoading={loading}>
-              Save Opportunity
+            <Button type="submit" size="sm" className="arcade-btn-orange" isLoading={loading}>
+              SAVE Job 💾
             </Button>
           </ModalFooter>
         </form>

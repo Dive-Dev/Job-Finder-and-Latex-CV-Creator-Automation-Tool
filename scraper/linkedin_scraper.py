@@ -1,24 +1,42 @@
 import os
 import re
+import time
+import random
 import urllib.parse
 import requests
 from bs4 import BeautifulSoup
 from scraper.company_scraper import find_company_career_site
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Referer": "https://www.linkedin.com/",
-}
+# Rotating User-Agent pool to reduce fingerprinting
+_USER_AGENTS = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:124.0) Gecko/20100101 Firefox/124.0",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.3 Safari/605.1.15",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0",
+]
+
+def _get_random_headers():
+    return {
+        "User-Agent": random.choice(_USER_AGENTS),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": "https://www.linkedin.com/",
+        "DNT": "1",
+        "Connection": "keep-alive",
+    }
+
+HEADERS = _get_random_headers()
 
 def build_linkedin_session(cookie=None):
     """
-    Creates a requests.Session configured with browser headers and optional
+    Creates a requests.Session configured with rotating browser headers and optional
     authenticated LinkedIn session cookies (li_at / JSESSIONID).
     """
     session = requests.Session()
-    session.headers.update(HEADERS)
+    session.headers.update(_get_random_headers())
     
     raw_cookie = cookie or os.environ.get('LINKEDIN_COOKIE') or os.environ.get('LI_AT')
     if raw_cookie:
@@ -35,6 +53,39 @@ def build_linkedin_session(cookie=None):
             "x-restli-protocol-version": "2.0.0"
         })
     return session
+
+
+def _session_get_with_retry(session, url, params=None, timeout=12, max_retries=3):
+    """
+    Performs a GET with exponential backoff on 429/5xx responses.
+    Returns (response, success_bool).
+    """
+    for attempt in range(max_retries):
+        try:
+            # Rotate UA on each retry
+            session.headers.update({"User-Agent": random.choice(_USER_AGENTS)})
+            resp = session.get(url, params=params, timeout=timeout)
+            if resp.status_code == 200:
+                return resp, True
+            elif resp.status_code == 429:
+                wait = (2 ** attempt) + random.uniform(0.5, 2.0)
+                print(f"[LinkedIn] Rate limited (429). Waiting {wait:.1f}s before retry {attempt+1}/{max_retries}")
+                time.sleep(wait)
+            elif resp.status_code in (403, 401):
+                print(f"[LinkedIn] Auth error {resp.status_code} — session cookie may be expired.")
+                return resp, False
+            elif resp.status_code >= 500:
+                wait = (1.5 ** attempt) + random.uniform(0.3, 1.0)
+                time.sleep(wait)
+            else:
+                return resp, False
+        except requests.exceptions.Timeout:
+            print(f"[LinkedIn] Timeout on attempt {attempt+1}/{max_retries}")
+            time.sleep(1.5 ** attempt)
+        except Exception as e:
+            print(f"[LinkedIn] Request error: {e}")
+            break
+    return None, False
 
 def parse_linkedin_search_url(url):
     """
@@ -163,17 +214,19 @@ def scrape_linkedin_jobs(search_url_or_keywords, location="", max_results=15, fi
             seen_urls.add(initial_job_to_add['job_url'])
 
     base_api = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
+    batch_size = 25
+    # Compute how many pagination pages we need (each page = 25 results)
+    # Maximum supported: LinkedIn allows ~500 results per search query
+    max_pages_per_keyword = max(1, (max_results // batch_size) + 2)
 
     for kw in keyword_list:
         if len(jobs) >= max_results:
             break
         start = 0
-        batch_size = 25
+        pages_fetched = 0
         
-        while len(jobs) < max_results and start < 50:
-            query_params = {
-                "start": start
-            }
+        while len(jobs) < max_results and pages_fetched < max_pages_per_keyword:
+            query_params = {"start": start}
             if kw:
                 query_params["keywords"] = kw
             if loc_clean:
@@ -187,8 +240,8 @@ def scrape_linkedin_jobs(search_url_or_keywords, location="", max_results=15, fi
                     query_params[filter_key] = extra_params[filter_key]
                     
             try:
-                resp = session.get(base_api, params=query_params, timeout=12)
-                if resp.status_code != 200 or not resp.text.strip():
+                resp, success = _session_get_with_retry(session, base_api, params=query_params, timeout=14)
+                if not success or not resp or not resp.text.strip():
                     break
                     
                 soup = BeautifulSoup(resp.text, 'html.parser')
@@ -198,6 +251,7 @@ def scrape_linkedin_jobs(search_url_or_keywords, location="", max_results=15, fi
                 if not cards:
                     break
                 
+                page_jobs_added = 0
                 for card in cards:
                     if len(jobs) >= max_results:
                         break
@@ -231,6 +285,8 @@ def scrape_linkedin_jobs(search_url_or_keywords, location="", max_results=15, fi
                     job_id_match = re.search(r'-(\d+)(?:\?|$)|/view/(\d+)', job_url)
                     job_id = (job_id_match.group(1) or job_id_match.group(2)) if job_id_match else str(start + len(jobs))
                     
+                    # Company career site lookup is deferred — only do it if find_company_sites=True
+                    # and avoid calling it inside the tight loop for every job (expensive)
                     career_site_info = {}
                     if find_company_sites:
                         career_site_info = find_company_career_site(company)
@@ -254,8 +310,17 @@ def scrape_linkedin_jobs(search_url_or_keywords, location="", max_results=15, fi
                     }
                     
                     jobs.append(job_obj)
+                    page_jobs_added += 1
+                
+                # If no new jobs found on this page, stop paginating this keyword
+                if page_jobs_added == 0:
+                    break
                 
                 start += batch_size
+                pages_fetched += 1
+                # Polite crawl delay between pages
+                time.sleep(random.uniform(0.8, 2.0))
+                
             except Exception as e:
                 print(f"Error scraping LinkedIn batch at start={start}: {e}")
                 break

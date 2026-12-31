@@ -16,15 +16,26 @@ def format_location_query(location):
         return ""
     loc_lower = location.lower()
     if "bengaluru" in loc_lower or "bangalore" in loc_lower or "karnataka" in loc_lower:
-        # Precision anchor for Silicon Valley of India
         return '("Bengaluru" OR "Bangalore" OR "Bengaluru, Karnataka")'
+    elif any(x in loc_lower for x in ["delhi", "ncr", "gurgaon", "gurugram", "noida"]):
+        return '("Delhi NCR" OR "Gurugram" OR "Gurgaon" OR "Noida" OR "New Delhi")'
+    elif "munich" in loc_lower or "münchen" in loc_lower:
+        return '("Munich" OR "München" OR "Germany")'
+    elif "cologne" in loc_lower or "köln" in loc_lower:
+        return '("Cologne" OR "Köln" OR "Germany")'
+    elif "düsseldorf" in loc_lower or "dusseldorf" in loc_lower:
+        return '("Düsseldorf" OR "Dusseldorf" OR "Germany")'
+    elif "germany" in loc_lower or "deutschland" in loc_lower:
+        return '("Germany" OR "Deutschland" OR "Berlin" OR "Munich" OR "Frankfurt")'
     elif loc_lower == "remote":
         return '"remote"'
     elif "," in location:
         locs = [l.strip() for l in location.split(",") if l.strip()]
-        if len(locs) > 1:
-            return "(" + " OR ".join(f'"{l}"' for l in locs) + ")"
-        return f'"{location.strip()}"'
+        specific_locs = [l for l in locs if l.lower() not in ("india", "germany", "deutschland")]
+        query_locs = specific_locs if specific_locs else locs
+        if len(query_locs) > 1:
+            return "(" + " OR ".join(f'"{l}"' for l in query_locs) + ")"
+        return f'"{query_locs[0]}"'
     return f'"{location.strip()}"'
 
 def build_google_job_query(role, location="", preferences=None):
@@ -75,8 +86,8 @@ def build_google_job_query(role, location="", preferences=None):
             parts.append(f'"{kw}"')
             
     if ats_only:
-        # ATS systems prominent in Bengaluru and global tech (Strictly reliable portals only)
-        ats_dork = '(site:boards.greenhouse.io OR site:jobs.lever.co OR site:myworkdayjobs.com OR site:apply.workable.com OR site:darwinbox.in OR site:smartrecruiters.com)'
+        # ATS systems prominent in India (Darwinbox, Greenhouse, Lever), Germany (Personio, Join, SmartRecruiters), and global tech
+        ats_dork = '(site:boards.greenhouse.io OR site:jobs.lever.co OR site:myworkdayjobs.com OR site:apply.workable.com OR site:darwinbox.in OR site:smartrecruiters.com OR site:jobs.personio.de OR site:jobs.personio.com OR site:join.com)'
         parts.append(ats_dork)
     else:
         parts.append('("careers" OR "jobs" OR "apply" OR "job opening")')
@@ -88,38 +99,32 @@ def parse_search_results(html_content, role="", location=""):
     soup = BeautifulSoup(html_content, 'html.parser')
     results = []
     
-    # Check DuckDuckGo HTML format
-    ddg_results = soup.find_all('div', class_='result')
-    if ddg_results:
-        for item in ddg_results:
-            title_elem = item.find('a', class_='result__a')
-            snippet_elem = item.find(['a', 'div'], class_='result__snippet')
-            url_elem = item.find('a', class_='result__url')
-            
-            if not title_elem:
-                continue
-                
-            title_text = title_elem.get_text(strip=True)
-            snippet = snippet_elem.get_text(strip=True) if snippet_elem else ""
-            raw_href = title_elem.get('href', '')
-            
-            # Extract actual URL from DuckDuckGo redirect
+    # 1. Check DuckDuckGo Lite format (high reliability)
+    lite_links = soup.find_all('a', class_='result-link')
+    if lite_links:
+        for a_tag in lite_links:
+            raw_href = a_tag.get('href', '')
             final_url = raw_href
             if 'uddg=' in raw_href:
                 m = re.search(r'uddg=([^&]+)', raw_href)
                 if m:
                     final_url = urllib.parse.unquote(m.group(1))
                     
-            if not final_url.startswith('http'):
-                continue
-
-            # Completely ignore and exclude broken platforms (Ashby)
-            if 'ashbyhq.com' in final_url.lower():
+            if not final_url.startswith('http') or 'ashbyhq.com' in final_url.lower():
                 continue
                 
+            title_text = a_tag.get_text(strip=True)
+            snippet = ""
+            parent_tr = a_tag.find_parent('tr')
+            if parent_tr:
+                next_tr = parent_tr.find_next_sibling('tr')
+                if next_tr:
+                    snip_td = next_tr.find('td', class_='result-snippet')
+                    if snip_td:
+                        snippet = snip_td.get_text(strip=True)
+                        
             company, clean_title = extract_company_and_role_from_title(title_text, final_url)
             
-            # Detect ATS
             ats_provider = "Company Portal"
             if "greenhouse.io" in final_url:
                 ats_provider = "Greenhouse"
@@ -148,6 +153,61 @@ def parse_search_results(html_content, role="", location=""):
                 "status": "Wishlist",
                 "skills": extract_skills_heuristic(title_text + " " + snippet)
             })
+            
+    # 2. Check DuckDuckGo HTML standard format
+    if not results:
+        ddg_results = soup.find_all('div', class_='result')
+        if ddg_results:
+            for item in ddg_results:
+                title_elem = item.find('a', class_='result__a')
+                snippet_elem = item.find(['a', 'div'], class_='result__snippet')
+                
+                if not title_elem:
+                    continue
+                    
+                title_text = title_elem.get_text(strip=True)
+                snippet = snippet_elem.get_text(strip=True) if snippet_elem else ""
+                raw_href = title_elem.get('href', '')
+                
+                final_url = raw_href
+                if 'uddg=' in raw_href:
+                    m = re.search(r'uddg=([^&]+)', raw_href)
+                    if m:
+                        final_url = urllib.parse.unquote(m.group(1))
+                        
+                if not final_url.startswith('http') or 'ashbyhq.com' in final_url.lower():
+                    continue
+                    
+                company, clean_title = extract_company_and_role_from_title(title_text, final_url)
+                
+                ats_provider = "Company Portal"
+                if "greenhouse.io" in final_url:
+                    ats_provider = "Greenhouse"
+                elif "lever.co" in final_url:
+                    ats_provider = "Lever"
+                elif "workday" in final_url:
+                    ats_provider = "Workday"
+                elif "workable.com" in final_url:
+                    ats_provider = "Workable"
+                elif "smartrecruiters" in final_url:
+                    ats_provider = "SmartRecruiters"
+                elif "darwinbox" in final_url:
+                    ats_provider = "Darwinbox"
+                    
+                results.append({
+                    "id": f"g-{uuid.uuid4().hex[:8]}",
+                    "title": clean_title or role or "Job Opportunity",
+                    "company": company or "Hiring Company",
+                    "location": location or ("Remote" if "remote" in (title_text + snippet).lower() else "Specified in Posting"),
+                    "source": f"Google Search ({ats_provider})",
+                    "job_url": final_url,
+                    "career_page_url": final_url,
+                    "company_url": f"https://{urllib.parse.urlparse(final_url).netloc}",
+                    "ats_provider": ats_provider,
+                    "description": snippet,
+                    "status": "Wishlist",
+                    "skills": extract_skills_heuristic(title_text + " " + snippet)
+                })
             
     return results
 
@@ -234,27 +294,32 @@ def search_jobs_google(role, location="", preferences=None, max_results=12):
     """
     query = build_google_job_query(role, location, preferences)
     
-    # 1. Primary: Query DuckDuckGo HTML endpoint
-    try:
-        resp = requests.post(
-            "https://html.duckduckgo.com/html/",
-            data={"q": query},
-            headers=HEADERS,
-            timeout=10
-        )
-        if resp.status_code == 200:
-            results = parse_search_results(resp.text, role=role, location=location)
-            if results:
-                # Enrich with career portals if not already ATS
-                for res in results[:max_results]:
-                    if res["ats_provider"] == "Company Portal":
-                        c_info = find_company_career_site(res["company"])
-                        if c_info.get("career_page_url"):
-                            res["career_page_url"] = c_info["career_page_url"]
-                            res["ats_provider"] = c_info.get("ats_provider", "Company Portal")
-                return results[:max_results]
-    except Exception as e:
-        print(f"Error querying search endpoint: {e}")
+    # 1. Primary: Query DuckDuckGo Lite endpoint (free from 202 bot challenges)
+    endpoints = [
+        "https://lite.duckduckgo.com/lite/",
+        "https://html.duckduckgo.com/html/"
+    ]
+    for ep in endpoints:
+        try:
+            resp = requests.post(
+                ep,
+                data={"q": query},
+                headers=HEADERS,
+                timeout=10
+            )
+            if resp.status_code == 200:
+                results = parse_search_results(resp.text, role=role, location=location)
+                if results:
+                    # Enrich with career portals if not already ATS
+                    for res in results[:max_results]:
+                        if res["ats_provider"] == "Company Portal":
+                            c_info = find_company_career_site(res["company"])
+                            if c_info.get("career_page_url"):
+                                res["career_page_url"] = c_info["career_page_url"]
+                                res["ats_provider"] = c_info.get("ats_provider", "Company Portal")
+                    return results[:max_results]
+        except Exception as e:
+            print(f"Error querying search endpoint ({ep}): {e}")
 
     # 2. Secondary fallback: direct Google search query URL generator for 100% guarantee
     google_url = f"https://www.google.com/search?q={urllib.parse.quote(query)}"

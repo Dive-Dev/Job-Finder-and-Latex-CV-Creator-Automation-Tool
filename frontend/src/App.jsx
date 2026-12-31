@@ -9,11 +9,13 @@ import {
   useDisclosure,
   useToast,
   Spinner,
+  useColorModeValue,
 } from '@chakra-ui/react'
 import { api } from './api'
 import Sidebar from './components/Sidebar'
 import TopBar from './components/TopBar'
 import AgentTab from './components/AgentTab'
+import BrowserAgentTab from './components/BrowserAgentTab'
 import DiscoveryTab from './components/DiscoveryTab'
 import CompanySitesTab from './components/CompanySitesTab'
 import PipelineTab from './components/PipelineTab'
@@ -29,11 +31,57 @@ import NewJobModal from './components/NewJobModal'
 import OutreachModal from './components/OutreachModal'
 import LoginModal from './components/LoginModal'
 
+const VALID_TABS = [
+  'agent',
+  'browser',
+  'pipeline',
+  'discovery',
+  'companies',
+  'intel',
+  'latex',
+  'coverletter',
+  'prep',
+  'contacts',
+  'ai',
+  'profile',
+  'settings',
+]
+
+const getTabFromUrl = () => {
+  const hash = window.location.hash.replace(/^#\/?/, '').trim()
+  if (VALID_TABS.includes(hash)) return hash
+  const path = window.location.pathname.replace(/^\//, '').trim()
+  if (VALID_TABS.includes(path)) return path
+  return 'pipeline'
+}
+
 export default function App() {
   const toast = useToast()
-  const [activeTab, setActiveTab] = useState('agent')
+  const [activeTab, setActiveTabState] = useState(getTabFromUrl)
   const [loading, setLoading] = useState(true)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+
+  // Synchronize active tab with URL hash so tabs can be opened separately
+  const setActiveTab = useCallback((tab) => {
+    setActiveTabState(tab)
+    if (window.location.hash !== `#/${tab}`) {
+      window.location.hash = `#/${tab}`
+    }
+  }, [])
+
+  // Listen to browser forward/back buttons and hash changes
+  useEffect(() => {
+    const handleUrlChange = () => {
+      const currentTab = getTabFromUrl()
+      setActiveTabState(currentTab)
+    }
+    window.addEventListener('hashchange', handleUrlChange)
+    window.addEventListener('popstate', handleUrlChange)
+    return () => {
+      window.removeEventListener('hashchange', handleUrlChange)
+      window.removeEventListener('popstate', handleUrlChange)
+    }
+  }, [])
 
   // Mobile Drawer Disclosure for Sidebar
   const {
@@ -166,8 +214,14 @@ export default function App() {
     })
   }
 
+  // Color mode dynamic values
+  const appBg = useColorModeValue('#F4F6FC', '#090C17')
+  const appText = useColorModeValue('#0E121E', '#111827')
+  const footerBg = useColorModeValue('rgba(255, 255, 255, 0.98)', 'rgba(9, 12, 23, 0.98)')
+  const footerText = useColorModeValue('#2D3748', '#111827')
+
   return (
-    <Flex minH="100vh" bg="dark.bg" color="gray.100" position="relative">
+    <Flex minH="100vh" bg={appBg} color={appText} position="relative">
       {/* Left Toolbar / Collapsible Sidebar with Burger Menu */}
       <Sidebar
         activeTab={activeTab}
@@ -186,15 +240,16 @@ export default function App() {
           onOpenAddJob={onOpenAddJob}
           currentUser={profile}
           onOpenLogin={onOpenLogin}
+          onOpenMobileNav={onOpenMobileNav}
         />
 
         {/* Main Content Area - Supports Both Horizontal and Vertical Scrollbars Whenever Needed */}
-        <Box as="main" flex="1" py={6} px={{ base: 4, md: 6, lg: 8 }} overflowX="auto" overflowY="auto" className="custom-scroll">
-          <Container maxW="1680px" px={0}>
+        <Box as="main" flex="1" py={5} px={{ base: 3, md: 5, lg: 6 }} overflowX="auto" overflowY="auto" className="custom-scroll">
+          <Container maxW="1680px" w="full" px={0}>
           {loading ? (
             <Flex justify="center" align="center" minH="50vh" direction="column" gap={4}>
               <Spinner size="xl" color="brand.500" thickness="3px" speed="0.8s" />
-              <Text color="gray.400" fontSize="sm">
+              <Text color="#4B5563" fontSize="sm">
                 Initializing JobPulse AI Studio...
               </Text>
             </Flex>
@@ -203,9 +258,17 @@ export default function App() {
               {activeTab === 'agent' && (
                 <AgentTab
                   onNavigateTab={setActiveTab}
+                  refreshJobs={refreshAll}
                   onSelectJobForCv={handleSelectJobForCv}
                   onSelectJobForCoverLetter={handleSelectJobForCoverLetter}
                   onOpenOutreachForContact={handleOpenOutreachForContact}
+                />
+              )}
+
+              {activeTab === 'browser' && (
+                <BrowserAgentTab
+                  jobs={jobs}
+                  refreshJobs={refreshAll}
                 />
               )}
 
@@ -263,6 +326,7 @@ export default function App() {
                 <CoverLetterStudio
                   jobs={jobs}
                   profile={profile}
+                  initialJob={selectedCoverLetterJob}
                 />
               )}
 
@@ -304,16 +368,16 @@ export default function App() {
         </Container>
       </Box>
 
-      {/* Modern Status Footer */}
+      {/* Clean Minimal Footer */}
       <Box
         as="footer"
         borderTop="1px solid"
-        borderColor="rgba(255, 246, 244, 0.07)"
-        bg="rgba(10, 13, 22, 0.96)"
-        py={3}
-        px={{ base: 4, md: 6 }}
+        borderColor="#E5E7EB"
+        bg="white"
+        py={2.5}
+        px={{ base: 3, md: 5, lg: 6 }}
         fontSize="xs"
-        color="gray.400"
+        color="#4B5563"
       >
         <Flex
           maxW="1680px"
@@ -323,35 +387,17 @@ export default function App() {
           wrap="wrap"
           gap={3}
         >
-          <HStack spacing={3}>
-            <Flex align="center" gap={1.5}>
-              <Box w="7px" h="7px" borderRadius="full" bg="#F86F03" boxShadow="0 0 8px #F86F03" />
-              <Text color="#FFF6F4" fontWeight="600">Local Engine Active</Text>
-            </Flex>
-            <Text color="gray.600">•</Text>
-            <Text>LaTeX Compiler Engine: Online</Text>
-            <Text color="gray.600">•</Text>
-            <Text>Ollama / LM Studio Bridge: Ready</Text>
+          <HStack spacing={2}>
+            <Box w="7px" h="7px" borderRadius="full" bg="green.500" />
+            <Text fontSize="xs" color="gray.600" fontWeight="500">
+              JobPulse AI &bull; Local-First Career Automation
+            </Text>
           </HStack>
 
           <HStack spacing={3}>
-            <Badge
-              bg="rgba(82, 95, 225, 0.18)"
-              color="#8f98f3"
-              border="1px solid rgba(82, 95, 225, 0.35)"
-              fontSize="2xs"
-            >
-              Chakra UI v2 + React 18
-            </Badge>
-            <Badge
-              bg="rgba(255, 164, 27, 0.15)"
-              color="#FFA41B"
-              border="1px solid rgba(255, 164, 27, 0.35)"
-              fontSize="2xs"
-            >
-              ATS-Optimized LaTeX
-            </Badge>
-            <Text color="#FFF6F4" opacity={0.7}>JobPulse AI Automation</Text>
+            <Text fontSize="xs" color="#4B5563">
+              Ollama Primary &bull; Human-Approved Submissions
+            </Text>
           </HStack>
         </Flex>
       </Box>

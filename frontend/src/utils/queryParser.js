@@ -6,12 +6,14 @@
  * - Quoted phrases: "Senior Engineer", "Full Stack"
  */
 
+import { detectCountry } from './locationHelper'
+
 export function matchComplexJobQuery(job, queryString) {
   if (!queryString || !queryString.trim()) return true
   const q = queryString.trim()
 
   // 1. Tag filters extraction
-  const tagPattern = /\b(company|location|skill|skills|status|role|growth|min_score):("[^"]+"|\S+)/gi
+  const tagPattern = /\b(country|company|location|skill|skills|status|role|growth|min_score):("[^"]+"|\S+)/gi
   let remaining = q
   let matchesTags = true
 
@@ -20,7 +22,11 @@ export function matchComplexJobQuery(job, queryString) {
     const key = match[1].toLowerCase()
     const val = match[2].replace(/^["']|["']$/g, '').toLowerCase()
 
-    if (key === 'company') {
+    if (key === 'country') {
+      const jobCountry = detectCountry(job.location || '').toLowerCase()
+      const jobLoc = (job.location || '').toLowerCase()
+      if (!jobCountry.includes(val) && !jobLoc.includes(val)) matchesTags = false
+    } else if (key === 'company') {
       if (!(job.company || '').toLowerCase().includes(val)) matchesTags = false
     } else if (key === 'location') {
       if (!(job.location || '').toLowerCase().includes(val)) matchesTags = false

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import {
   Box,
   Flex,
@@ -24,11 +24,6 @@ import {
   Tag,
   FormControl,
   FormLabel,
-  Tabs,
-  TabList,
-  TabPanels,
-  Tab,
-  TabPanel,
   Modal,
   ModalOverlay,
   ModalContent,
@@ -51,8 +46,10 @@ import {
   FiCpu,
   FiInfo,
   FiCode,
+  FiList,
 } from 'react-icons/fi'
 import { api } from '../api'
+import { detectCountry, getCountryFlag, getUniqueCountries, filterAndSortJobs, MATCH_PERCENT_OPTIONS } from '../utils/locationHelper'
 
 export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForCv, onSelectJobForCoverLetter, onFindHrForCompany }) {
   const toast = useToast()
@@ -75,16 +72,16 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
   const [mcpUrlResult, setMcpUrlResult] = useState(null)
   const { isOpen: isUrlModalOpen, onOpen: onOpenUrlModal, onClose: onCloseUrlModal } = useDisclosure()
 
-  // Google Search state
-  const [googleRole, setGoogleRole] = useState(defaultRoles)
-  const [googleLocation, setGoogleLocation] = useState(defaultLoc)
-  const [googleMax, setGoogleMax] = useState('15')
-  const [loadingGoogle, setLoadingGoogle] = useState(false)
-
   // Streamed Results
   const [discoveredJobs, setDiscoveredJobs] = useState([])
   const [selectedIds, setSelectedIds] = useState(new Set())
   const [lastMetrics, setLastMetrics] = useState(null)
+  const [countryFilter, setCountryFilter] = useState('All')
+  const [matchFilter, setMatchFilter] = useState('all')
+  const [sortBy, setSortBy] = useState('date_desc')
+
+  const uniqueCountries = React.useMemo(() => getUniqueCountries(discoveredJobs), [discoveredJobs])
+  const displayedDiscoveredJobs = React.useMemo(() => filterAndSortJobs(discoveredJobs, { countryFilter, minMatch: matchFilter, sortBy }), [discoveredJobs, countryFilter, matchFilter, sortBy])
 
   // Synchronize when user switches profile
   React.useEffect(() => {
@@ -93,7 +90,6 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
         ? (Array.isArray(userProfile.target_roles) ? userProfile.target_roles.join(', ') : userProfile.target_roles)
         : userProfile.title
       setMcpRole(roles)
-      setGoogleRole(roles)
     }
   }, [userProfile])
 
@@ -120,77 +116,67 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
         })
 
         toast({
-          title: `Free MCP: ${res.count} Live Jobs Retrieved`,
-          description: `Added ${res.new_count} new jobs. Skipped ${res.duplicates_skipped} duplicates (already present).`,
+          title: `Job RECON COMPLETE: ${res.count} Jobs ITEMS FOUND`,
+          description: `+${res.new_count} new Jobs loaded into jobs.db. 🛡️ ${res.duplicates_skipped} duplicates shielded.`,
           status: 'success',
           duration: 4000,
           isClosable: true,
         })
         refreshJobs()
       } else {
-        toast({ title: 'MCP Search', description: res.error || 'No jobs found.', status: 'warning' })
+        toast({
+          title: 'Scraper Notice',
+          description: res.error || 'No jobs returned from query.',
+          status: 'warning',
+          duration: 3500,
+        })
       }
     } catch (err) {
-      toast({ title: 'MCP Scraping Error', description: err.message, status: 'error' })
+      toast({
+        title: 'MCP Engine Scraper Error',
+        description: err.message,
+        status: 'error',
+        duration: 4500,
+      })
     } finally {
       setLoadingMcp(false)
     }
   }
 
-  // --- FREE MCP URL SCRAPER HANDLER ---
+  // --- INSPECT SINGLE URL HANDLER ---
   const handleScrapeUrlMcp = async (e) => {
     e.preventDefault()
     if (!mcpUrl.trim()) return
     setLoadingMcpUrl(true)
     try {
-      const res = await api.scrapeMcpUrl({ url: mcpUrl.trim() })
-      if (res.success) {
-        setMcpUrlResult(res)
+      const res = await api.scrapeUrlMcp({ url: mcpUrl.trim() })
+      if (res.success && res.data) {
+        setMcpUrlResult(res.data)
         onOpenUrlModal()
-        toast({ title: 'Page Scraped via MCP!', status: 'success', duration: 2500 })
-      } else {
-        toast({ title: 'MCP URL Error', description: res.error || 'Failed to scrape URL', status: 'error' })
-      }
-    } catch (err) {
-      toast({ title: 'Error', description: err.message, status: 'error' })
-    } finally {
-      setLoadingMcpUrl(false)
-    }
-  }
-
-  // --- GOOGLE SEARCH HANDLER ---
-  const handleScrapeGoogle = async (e) => {
-    e.preventDefault()
-    setLoadingGoogle(true)
-    try {
-      const res = await api.scrapeGoogle({
-        role: googleRole,
-        location: googleLocation,
-        max_results: parseInt(googleMax),
-        auto_save: true,
-      })
-      if (res.success && res.jobs) {
-        setDiscoveredJobs(res.jobs)
-        setLastMetrics({
-          total: res.count,
-          newCount: res.new_count ?? res.jobs.length,
-          duplicatesSkipped: res.duplicates_skipped ?? 0,
-          engine: 'Target Career Engines',
-        })
         toast({
-          title: `Found ${res.jobs.length} jobs!`,
-          description: `Added ${res.new_count ?? res.jobs.length} new. Skipped ${res.duplicates_skipped ?? 0} duplicates.`,
+          title: 'Job Decrypted via Free MCP',
+          description: `Extracted: ${res.data.title || 'Job Posting'}`,
           status: 'success',
-          duration: 3500,
+          duration: 3000,
         })
         refreshJobs()
       } else {
-        toast({ title: 'Search Note', description: res.error || 'No jobs found.', status: 'warning' })
+        toast({
+          title: 'Scrape Failed',
+          description: res.error || 'Could not parse URL',
+          status: 'error',
+          duration: 3500,
+        })
       }
     } catch (err) {
-      toast({ title: 'Error', description: err.message, status: 'error' })
+      toast({
+        title: 'Error Parsing URL',
+        description: err.message,
+        status: 'error',
+        duration: 4000,
+      })
     } finally {
-      setLoadingGoogle(false)
+      setLoadingMcpUrl(false)
     }
   }
 
@@ -204,10 +190,10 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
   }
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === discoveredJobs.length) {
+    if (selectedIds.size === displayedDiscoveredJobs.length && displayedDiscoveredJobs.length > 0) {
       setSelectedIds(new Set())
     } else {
-      setSelectedIds(new Set(discoveredJobs.map((j) => j.id || j.canonical_key)))
+      setSelectedIds(new Set(displayedDiscoveredJobs.map((j) => j.id || j.canonical_key)))
     }
   }
 
@@ -217,7 +203,7 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
       await api.deleteJobsBatch(Array.from(selectedIds))
       setDiscoveredJobs((prev) => prev.filter((j) => !selectedIds.has(j.id)))
       setSelectedIds(new Set())
-      toast({ title: 'Deleted selected jobs', status: 'info', duration: 2000 })
+      toast({ title: 'Deleted selected Jobs', status: 'info', duration: 2000 })
       refreshJobs()
     } catch (err) {
       toast({ title: 'Delete failed', description: err.message, status: 'error' })
@@ -225,388 +211,678 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
   }
 
   return (
-    <Box maxW="1500px" mx="auto" py={4}>
+    <Box maxW="1500px" mx="auto" py={2}>
       {/* Top Banner: Free MCP Server & Duplicate Protection Status */}
-      <Card
+      <Box
         mb={6}
-        bgGradient="linear(to-r, rgba(16, 185, 129, 0.12), rgba(99, 102, 241, 0.12))"
-        borderColor="rgba(16, 185, 129, 0.3)"
+        className="arcade-card"
+        p={4}
+        bg="white"
+        border="1px solid" borderColor="gray.200"
+        boxShadow="xs"
       >
-        <CardBody p={4}>
-          <Flex justify="space-between" align="center" wrap="wrap" gap={3}>
-            <HStack spacing={3}>
-              <Box p={2} bg="emerald.500" bgAlpha="0.2" borderRadius="lg" color="green.400">
-                <FiZap size={22} />
-              </Box>
-              <Box>
-                <HStack spacing={2}>
-                  <Heading size="xs" color="white" textTransform="uppercase" letterSpacing="wider">
-                    Model Context Protocol (MCP) Scraper Engine
-                  </Heading>
-                  <Badge colorScheme="green" variant="solid" fontSize="10px">100% Free</Badge>
-                  <Badge colorScheme="purple" variant="outline" fontSize="10px">Zero Bot Blocks</Badge>
-                </HStack>
-                <Text fontSize="xs" color="gray.300" mt={0.5}>
-                  Scrapes official public ATS feeds (Greenhouse, Lever) directly. <b>Strict Duplicate Protection active</b>: existing jobs are never re-added to jobs.db.
+        <Flex justify="space-between" align="center" wrap="wrap" gap={3}>
+          <HStack spacing={3}>
+            <Box
+              p={2.5}
+              bg="rgba(37, 99, 235, 0.08)"
+              border="1px solid" borderColor="gray.200"
+              boxShadow="xs"
+              color="#374151"
+            >
+              <FiZap size={22} />
+            </Box>
+            <Box>
+              <HStack spacing={2} wrap="wrap">
+                <Text fontSize="md" fontWeight="700" color="gray.900">
+                  Live ATS &amp; Job Board Discovery
                 </Text>
-              </Box>
-            </HStack>
+                <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2} py={0.5}>
+                  Free ATS Feeds
+                </Badge>
+                <Badge bg="rgba(16, 185, 129, 0.2)" color="#34D399" fontSize="xs" px={2} py={0.5}>
+                  Deduplicated
+                </Badge>
+              </HStack>
+              <Text fontSize="xs" color="gray.600" mt={1}>
+                Directly extracts official public ATS feeds (Greenhouse, Lever) via Model Context Protocol. Zero bot blocks, zero duplicate pollution in jobs.db.
+              </Text>
+            </Box>
+          </HStack>
 
-            <HStack spacing={3}>
-              <Badge colorScheme="green" px={3} py={1} borderRadius="full" fontSize="xs">
-                ● MCP Server Active: jobpulse-mcp-scraper
-              </Badge>
-            </HStack>
-          </Flex>
-        </CardBody>
-      </Card>
+          <HStack spacing={2}>
+            <Badge
+              bg="rgba(229, 231, 235, 0.6)"
+              color="#374151"
+              border="1px solid #374151"
+              px={3}
+              py={1.5}
+              fontSize="xs"
+            >
+              <span className="blink">●</span> MCP SERVER ONLINE: jobpulse-mcp-scraper
+            </Badge>
+          </HStack>
+        </Flex>
+      </Box>
 
       {/* Discovery Workspaces Grid */}
       <Grid templateColumns={{ base: '1fr', lg: '2fr 1.2fr' }} gap={6} mb={6}>
         {/* Method 1: Free MCP Live ATS Scraper */}
-        <Card border="1px solid rgba(16, 185, 129, 0.3)">
-          <CardBody p={5}>
-            <Flex align="center" justify="space-between" mb={2}>
-              <HStack spacing={2}>
-                <Heading size="xs" textTransform="uppercase" color="green.300" letterSpacing="wider">
-                  ⚡ Method 1: Free MCP Live ATS Feed Scraper
-                </Heading>
-                <Badge colorScheme="green">Primary Free</Badge>
-              </HStack>
-              <Badge colorScheme="cyan" variant="subtle" fontSize="10px">Greenhouse • Lever • Official Portals</Badge>
-            </Flex>
-            <Text fontSize="xs" color="gray.400" mb={4}>
-              Directly queries high-signal, live job feeds from verified tech company portals. Never blocked by Cloudflare or rate limits.
-            </Text>
+        <Box
+          className="arcade-card"
+          p={5}
+          bg="white"
+          border="1px solid" borderColor="gray.200"
+          boxShadow="xs"
+        >
+          <Flex align="center" justify="space-between" mb={2} wrap="wrap" gap={2}>
+            <HStack spacing={2}>
+              <Text fontSize="xs" color="#374151" textTransform="uppercase">
+                ⚡ METHOD 1: FREE MCP LIVE ATS Jobs SCOUT
+              </Text>
+              <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
+                PRIMARY
+              </Badge>
+            </HStack>
+            <Badge bg="rgba(37, 99, 235, 0.08)" color="#2563EB" border="1px solid #2563EB" fontSize="xs">
+              GREENHOUSE • LEVER • VERIFIED ATS
+            </Badge>
+          </Flex>
+          <Text fontSize="xs" color="#4B5563" mb={4}>
+            Queries live career streams directly from verified tech companies. No Selenium overhead, no Cloudflare captchas.
+          </Text>
 
-            <form onSubmit={handleScrapeMcp}>
-              <VStack spacing={3} align="stretch">
-                <Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }} gap={3}>
-                  <FormControl isRequired>
-                    <FormLabel fontSize="xs" color="gray.300" mb={1}>Target Role / Keywords</FormLabel>
-                    <Input
-                      size="sm"
-                      value={mcpRole}
-                      onChange={(e) => setMcpRole(e.target.value)}
-                      placeholder="e.g. Software Engineer, Full Stack, Python"
-                    />
-                  </FormControl>
-
-                  <FormControl>
-                    <FormLabel fontSize="xs" color="gray.300" mb={1}>Target Company (Optional)</FormLabel>
-                    <Input
-                      size="sm"
-                      value={mcpCompany}
-                      onChange={(e) => setMcpCompany(e.target.value)}
-                      placeholder="e.g. GitHub, Stripe, Datadog, Figma, or leave blank"
-                    />
-                  </FormControl>
-                </Grid>
-
-                <HStack spacing={3}>
-                  <FormControl flex={2}>
-                    <FormLabel fontSize="xs" color="gray.300" mb={1}>Location (Optional)</FormLabel>
-                    <Input
-                      size="sm"
-                      value={mcpLocation}
-                      onChange={(e) => setMcpLocation(e.target.value)}
-                      placeholder="e.g. Remote, Bengaluru, San Francisco, or blank"
-                    />
-                  </FormControl>
-
-                  <FormControl maxW="120px">
-                    <FormLabel fontSize="xs" color="gray.300" mb={1}>Max Count</FormLabel>
-                    <Select size="sm" value={mcpMax} onChange={(e) => setMcpMax(e.target.value)}>
-                      <option value="10">10 Jobs</option>
-                      <option value="15">15 Jobs</option>
-                      <option value="25">25 Jobs</option>
-                      <option value="40">40 Jobs</option>
-                    </Select>
-                  </FormControl>
-
-                  <Button
-                    type="submit"
-                    variant="solid"
+          <form onSubmit={handleScrapeMcp}>
+            <VStack spacing={3.5} align="stretch">
+              <Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }} gap={3}>
+                <FormControl isRequired>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    TARGET ROLE / KEYWORDS
+                  </FormLabel>
+                  <Input
                     size="sm"
-                    colorScheme="green"
-                    flex={1}
-                    alignSelf="flex-end"
-                    isLoading={loadingMcp}
-                    leftIcon={<FiZap />}
-                  >
-                    Scrape via Free MCP
-                  </Button>
-                </HStack>
+                    value={mcpRole}
+                    onChange={(e) => setMcpRole(e.target.value)}
+                    placeholder="e.g. Software Engineer, Backend, Python"
+                    bg="rgba(9, 12, 23, 0.9)"
+                    border="1px solid" borderColor="gray.200"
+                    _focus={{ borderColor: '#2563EB', boxShadow: '2px 2px 0px #374151' }}
+                    color="#111827"
+                  />
+                </FormControl>
 
-                {/* 15 Shortlisted Priority Target Companies Quick Selector */}
-                <Box pt={2} borderTop="1px solid rgba(255,255,255,0.06)">
-                  <Text fontSize="11px" color="gray.400" mb={1.5} fontWeight="600">
-                    🎯 Shortlisted Target Companies (₹9 LPA+ Bengaluru/Hyderabad):
-                  </Text>
-                  <HStack spacing={1.5} wrap="wrap">
-                    {['Amazon', 'Walmart Global Tech', 'Visa', 'American Express', 'Oracle', 'Salesforce', 'Intuit', 'ServiceNow', 'PhonePe', 'Razorpay', 'Flipkart', 'Swiggy', 'Meesho', 'Freshworks', 'JPMorganChase'].map((comp) => (
-                      <Tag
-                        key={comp}
-                        size="xs"
-                        variant="subtle"
-                        colorScheme={mcpCompany.toLowerCase() === comp.toLowerCase() ? "green" : "purple"}
+                <FormControl>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    TARGET COMPANY (OPTIONAL)
+                  </FormLabel>
+                  <Input
+                    size="sm"
+                    value={mcpCompany}
+                    onChange={(e) => setMcpCompany(e.target.value)}
+                    placeholder="e.g. Amazon, PhonePe, Razorpay, or blank"
+                    bg="rgba(9, 12, 23, 0.9)"
+                    border="1px solid" borderColor="gray.200"
+                    _focus={{ borderColor: '#2563EB', boxShadow: '2px 2px 0px #374151' }}
+                    color="#111827"
+                  />
+                </FormControl>
+              </Grid>
+
+              <Flex gap={3} direction={{ base: 'column', md: 'row' }} align={{ base: 'stretch', md: 'flex-end' }}>
+                <FormControl flex={2}>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    LOCATION (OPTIONAL)
+                  </FormLabel>
+                  <Input
+                    size="sm"
+                    value={mcpLocation}
+                    onChange={(e) => setMcpLocation(e.target.value)}
+                    placeholder="Any city, state, or place (e.g. Kochi, Kerala | Pune, Maharashtra | Munich, Bavaria | Berlin)"
+                    _focus={{ borderColor: '#2563EB', boxShadow: '2px 2px 0px #374151' }}
+                  />
+                  <HStack spacing={1.5} mt={1.5} wrap="wrap">
+                    {['Bengaluru, India', 'Hyderabad, India', 'Berlin, Germany', 'Munich, Germany', 'Germany', 'Remote'].map((loc) => (
+                      <Badge
+                        key={loc}
                         cursor="pointer"
-                        _hover={{ bg: "purple.600", color: "white" }}
+                        fontSize="xs"
+                        px={1.5}
+                        py={0.5}
+                        bg={mcpLocation === loc ? '#2563EB' : 'rgba(37, 99, 235, 0.08)'}
+                        color="#111827"
+                        border="1px solid rgba(37, 99, 235, 0.08)"
+                        onClick={() => setMcpLocation(loc)}
+                      >
+                        {loc}
+                      </Badge>
+                    ))}
+                  </HStack>
+                </FormControl>
+
+                <FormControl maxW={{ base: 'full', md: '140px' }}>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    Jobs COUNT
+                  </FormLabel>
+                  <Select
+                    size="sm"
+                    value={mcpMax}
+                    onChange={(e) => setMcpMax(e.target.value)}
+                  >
+                    <option value="15">15 Jobs</option>
+                    <option value="50">50 Jobs</option>
+                    <option value="100">100 Jobs</option>
+                    <option value="250">250 Jobs</option>
+                    <option value="500">500 Jobs</option>
+                    <option value="1000">1000 Jobs (MAX BLAST)</option>
+                  </Select>
+                </FormControl>
+
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="arcade-btn"
+                  bg="#2563EB !important"
+                  color="#111827 !important"
+                  border="2px solid #374151 !important"
+                  boxShadow="xs"
+                  minW={{ base: 'full', md: '150px' }}
+                  h="36px"
+                  isLoading={loadingMcp}
+                  leftIcon={<FiZap />}
+                >
+                  START RECON
+                </Button>
+              </Flex>
+
+              {/* Priority Target Companies Quick Selector */}
+              <Box pt={3} borderTop="2px dashed rgba(37, 99, 235, 0.08)">
+                <Text fontSize="xs" color="#374151" mb={2}>
+                  🎯 PRIORITY Companies (₹9 LPA+ TARGETS):
+                </Text>
+                <HStack spacing={1.5} wrap="wrap">
+                  {['Amazon', 'Walmart Global Tech', 'Visa', 'American Express', 'Oracle', 'Salesforce', 'Intuit', 'ServiceNow', 'PhonePe', 'Razorpay', 'Flipkart', 'Swiggy', 'Meesho', 'Freshworks', 'JPMorganChase'].map((comp) => {
+                    const isSelected = mcpCompany.toLowerCase() === comp.toLowerCase()
+                    return (
+                      <Badge
+                        key={comp}
+                        fontSize="xs"
+                        px={2}
+                        py={1}
+                        cursor="pointer"
+                        bg={isSelected ? '#2563EB' : 'rgba(37, 99, 235, 0.08)'}
+                        color={isSelected ? '#111827' : '#374151'}
+                        border={isSelected ? '2px solid #374151' : '1px solid rgba(37, 99, 235, 0.08)'}
+                        boxShadow={isSelected ? '2px 2px 0px #374151' : 'none'}
+                        _hover={{
+                          bg: '#2563EB',
+                          color: '#111827',
+                          transform: 'translateY(-1px)',
+                        }}
                         onClick={() => {
                           setMcpCompany(comp)
                           if (!mcpLocation) setMcpLocation('Bengaluru')
                         }}
                       >
                         {comp}
-                      </Tag>
-                    ))}
-                  </HStack>
-                </Box>
-              </VStack>
-            </form>
-          </CardBody>
-        </Card>
+                      </Badge>
+                    )
+                  })}
+                </HStack>
+              </Box>
+            </VStack>
+          </form>
+        </Box>
 
         {/* Method 2: Inspect Any URL via Free MCP */}
-        <Card>
-          <CardBody p={5}>
-            <Flex align="center" justify="space-between" mb={2}>
-              <Heading size="xs" textTransform="uppercase" color="gray.400" letterSpacing="wider">
-                🔍 Method 2: Inspect Job URL via Free MCP
-              </Heading>
-              <Badge colorScheme="purple">URL Parser</Badge>
-            </Flex>
-            <Text fontSize="xs" color="gray.400" mb={3}>
-              Extracts clean JD text and tech skills from any posting URL using MCP.
+        <Box
+          className="arcade-card"
+          p={5}
+          bg="white"
+          border="1px solid" borderColor="gray.200"
+          boxShadow="xs"
+        >
+          <Flex align="center" justify="space-between" mb={2}>
+            <Text fontSize="xs" color="#374151" textTransform="uppercase">
+              🔍 METHOD 2: DECRYPT Job URL
             </Text>
+            <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
+              MCP PARSER
+            </Badge>
+          </Flex>
+          <Text fontSize="xs" color="#4B5563" mb={3}>
+            Extract clean JD text, requirements, and required skills directly from any posting URL.
+          </Text>
 
-            <form onSubmit={handleScrapeUrlMcp}>
-              <VStack spacing={3} align="stretch">
-                <FormControl isRequired>
-                  <FormLabel fontSize="xs" color="gray.300" mb={1}>Job Posting URL</FormLabel>
-                  <Input
-                    size="sm"
-                    value={mcpUrl}
-                    onChange={(e) => setMcpUrl(e.target.value)}
-                    placeholder="https://boards.greenhouse.io/... or https://jobs.lever.co/..."
-                  />
-                </FormControl>
-
-                <Button
-                  type="submit"
-                  variant="outline"
+          <form onSubmit={handleScrapeUrlMcp}>
+            <VStack spacing={3.5} align="stretch">
+              <FormControl isRequired>
+                <FormLabel fontSize="xs" color="#374151" mb={1}>
+                  JOB POSTING URL
+                </FormLabel>
+                <Input
                   size="sm"
-                  colorScheme="purple"
-                  isLoading={loadingMcpUrl}
-                  leftIcon={<FiSearch />}
-                >
-                  Extract via MCP Tool
-                </Button>
-              </VStack>
-            </form>
+                  value={mcpUrl}
+                  onChange={(e) => setMcpUrl(e.target.value)}
+                  placeholder="https://boards.greenhouse.io/... or https://jobs.lever.co/..."
+                  bg="rgba(9, 12, 23, 0.9)"
+                  border="1px solid" borderColor="gray.200"
+                  _focus={{ borderColor: '#2563EB', boxShadow: '2px 2px 0px #374151' }}
+                  color="#111827"
+                />
+              </FormControl>
 
-            <Box mt={4} pt={3} borderTop="1px solid rgba(255,255,255,0.08)">
-              <Text fontSize="11px" color="gray.400">
-                🛡️ <b>Duplicate Protection Rule:</b> Every job checked by canonical key, clean normalized URL, and normalized company + title. Existing jobs are protected and skipped.
-              </Text>
-            </Box>
-          </CardBody>
-        </Card>
+              <Button
+                type="submit"
+                size="sm"
+                className="arcade-btn-orange"
+                isLoading={loadingMcpUrl}
+                leftIcon={<FiSearch />}
+              >
+                DECRYPT VIA MCP
+              </Button>
+            </VStack>
+          </form>
+
+          <Box mt={4} pt={3} borderTop="2px dashed rgba(37, 99, 235, 0.08)">
+            <Text fontSize="xs" color="gray.700">
+              🛡️ <b style={{ color: '#374151' }}>DUPLICATE SHIELD:</b> Every opportunity is checked by canonical key, canonical URL, and normalized company + role. Never re-adds existing Jobs.
+            </Text>
+          </Box>
+        </Box>
       </Grid>
 
       {/* Metrics Banner */}
       {lastMetrics && (
-        <Card mb={5} bg="blackAlpha.400" borderColor="rgba(255,255,255,0.1)">
-          <CardBody p={3}>
-            <HStack spacing={6} justify="space-around" wrap="wrap">
-              <HStack>
-                <Text fontSize="xs" color="gray.400">Total Scraped:</Text>
-                <Badge colorScheme="blue" fontSize="sm">{lastMetrics.total}</Badge>
-              </HStack>
-              <HStack>
-                <Text fontSize="xs" color="gray.400">New Added to jobs.db:</Text>
-                <Badge colorScheme="green" fontSize="sm">+{lastMetrics.newCount}</Badge>
-              </HStack>
-              <HStack>
-                <Text fontSize="xs" color="gray.400">Duplicates Skipped (Zero Re-add):</Text>
-                <Badge colorScheme="yellow" fontSize="sm">🛡️ {lastMetrics.duplicatesSkipped} Protected</Badge>
-              </HStack>
-              <HStack>
-                <Text fontSize="xs" color="gray.400">Engine:</Text>
-                <Text fontSize="xs" color="gray.200" fontWeight="600">{lastMetrics.engine}</Text>
-              </HStack>
+        <Box
+          mb={5}
+          className="arcade-card"
+          p={3.5}
+          bg="rgba(9, 12, 23, 0.95)"
+          border="1px solid" borderColor="gray.200"
+          boxShadow="xs"
+        >
+          <HStack spacing={6} justify="space-around" wrap="wrap">
+            <HStack>
+              <Text fontSize="xs" color="#4B5563">TOTAL SCOUTED:</Text>
+              <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2} py={0.5}>
+                {lastMetrics.total}
+              </Badge>
             </HStack>
-          </CardBody>
-        </Card>
+            <HStack>
+              <Text fontSize="xs" color="#4B5563">NEW Jobs ADDED:</Text>
+              <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2} py={0.5}>
+                +{lastMetrics.newCount}
+              </Badge>
+            </HStack>
+            <HStack>
+              <Text fontSize="xs" color="#4B5563">DUPLICATES SHIELDED:</Text>
+              <Badge bg="#374151" color="#090C17" fontSize="xs" px={2} py={0.5}>
+                🛡️ {lastMetrics.duplicatesSkipped} BLOCKED
+              </Badge>
+            </HStack>
+            <HStack>
+              <Text fontSize="xs" color="#4B5563">ENGINE:</Text>
+              <Text fontSize="xs" color="#111827">
+                {lastMetrics.engine}
+              </Text>
+            </HStack>
+          </HStack>
+        </Box>
       )}
 
       {/* Discovered Opportunities Grid */}
       {discoveredJobs.length > 0 && (
-        <Card>
-          <CardBody p={5}>
+        <Box
+          className="arcade-card"
+            p={5}
+            bg="white"
+            border="1px solid" borderColor="gray.200"
+            boxShadow="xs"
+          >
             <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={3}>
               <Box>
-                <Heading size="xs" textTransform="uppercase" color="gray.400" letterSpacing="wider">
-                  📊 Discovered Stream ({discoveredJobs.length} Opportunities)
-                </Heading>
-                <Text fontSize="xs" color="gray.400">
-                  Opportunities auto-synced to your application tracker with duplicate protection.
+                <HStack spacing={2}>
+                  <Text fontSize="sm" color="#374151" textTransform="uppercase">
+                    📊 DISCOVERED Job STREAM ({displayedDiscoveredJobs.length} / {discoveredJobs.length} ITEMS)
+                  </Text>
+                  <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
+                    LIVE FEED
+                  </Badge>
+                </HStack>
+                <Text fontSize="xs" color="#4B5563" mt={0.5}>
+                  Opportunities synced to jobs.db with zero duplicate re-adds. Filter & sort by Location/Country enabled.
                 </Text>
               </Box>
 
-              {selectedIds.size > 0 && (
-                <HStack spacing={2}>
-                  <Badge colorScheme="purple">{selectedIds.size} Selected</Badge>
-                  <Button size="xs" colorScheme="red" leftIcon={<FiTrash2 />} onClick={handleBatchDelete}>
-                    Delete Selected
-                  </Button>
-                </HStack>
-              )}
+              <HStack spacing={2.5} wrap="wrap">
+                {/* Country Filter Select */}
+                <Select
+                  size="xs"
+                  maxW="165px"
+                  value={countryFilter}
+                  onChange={(e) => setCountryFilter(e.target.value)}
+                  bg="white"
+                  borderColor="#2563EB"
+                  color="#111827"
+                  title="Filter by Country"
+                >
+                  <option value="All">🌐 ALL COUNTRIES</option>
+                  {uniqueCountries.map((c) => (
+                    <option key={c.country} value={c.country}>
+                      {c.flag} {c.country} ({c.count})
+                    </option>
+                  ))}
+                </Select>
+
+                {/* Match % Filter Select */}
+                <Select
+                  size="xs"
+                  maxW="150px"
+                  value={matchFilter}
+                  onChange={(e) => setMatchFilter(e.target.value)}
+                  bg="white"
+                  borderColor="#10B981"
+                  color="#111827"
+                  title="Filter by Minimum Match %"
+                >
+                  {MATCH_PERCENT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      🎯 {opt.label}
+                    </option>
+                  ))}
+                </Select>
+
+                {/* Sort By Select */}
+                <Select
+                  size="xs"
+                  maxW="175px"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  bg="white"
+                  borderColor="#2563EB"
+                  color="#111827"
+                  title="Sort Opportunities"
+                >
+                  <option value="location_asc">📍 LOC (A → Z)</option>
+                  <option value="location_desc">📍 LOC (Z → A)</option>
+                  <option value="country_asc">🌐 COUNTRY (A → Z)</option>
+                  <option value="match_desc">⚡ Match % (HIGH)</option>
+                  <option value="company_asc">🏢 COMPANY (A → Z)</option>
+                  <option value="title_asc">💼 ROLE (A → Z)</option>
+                  <option value="date_desc">🕒 NEWEST</option>
+                </Select>
+
+                <Button
+                  as="a"
+                  href="#/pipeline"
+                  size="sm"
+                  className="arcade-btn-orange"
+                  leftIcon={<FiList />}
+                  fontSize="xs"
+                >
+                  VIEW PIPELINE TRACKER ↗
+                </Button>
+
+                {selectedIds.size > 0 && (
+                  <HStack spacing={2}>
+                    <Badge bg="#374151" color="#090C17" px={2} py={1}>
+                      {selectedIds.size} SELECTED
+                    </Badge>
+                    <Button
+                      size="xs"
+                      bg="#d9534f"
+                      color="#111827"
+                      border="2px solid #111827"
+                      boxShadow="xs"
+                      leftIcon={<FiTrash2 />}
+                      onClick={handleBatchDelete}
+                    >
+                      DELETE
+                    </Button>
+                  </HStack>
+                )}
+              </HStack>
             </Flex>
 
-            <Box overflowX="auto" border="1px solid rgba(255,255,255,0.08)" borderRadius="lg">
+            <Box overflowX="auto" border="1px solid" borderColor="gray.200" borderRadius="sm">
               <Table variant="simple" size="sm">
-                <Thead bg="blackAlpha.400">
+                <Thead bg="rgba(9, 12, 23, 0.95)">
                   <Tr>
-                    <Th width="40px" textAlign="center">
+                    <Th width="45px" textAlign="center" borderColor="rgba(37, 99, 235, 0.08)">
                       <Checkbox
                         size="sm"
-                        colorScheme="purple"
-                        isChecked={selectedIds.size === discoveredJobs.length && discoveredJobs.length > 0}
+                        isChecked={selectedIds.size === displayedDiscoveredJobs.length && displayedDiscoveredJobs.length > 0}
                         onChange={toggleSelectAll}
                       />
                     </Th>
-                    <Th color="gray.400" width="105px">Status</Th>
-                    <Th color="gray.400" width="85px">Match</Th>
-                    <Th color="gray.400">Role Title</Th>
-                    <Th color="gray.400">Company</Th>
-                    <Th color="gray.400">Skills / Stack</Th>
-                    <Th color="gray.400">Location</Th>
-                    <Th color="gray.400" textAlign="right">Actions</Th>
+                    <Th color="#374151" width="125px" borderColor="rgba(37, 99, 235, 0.08)">STATUS</Th>
+                    <Th
+                      color="#374151"
+                      width="120px"
+                      borderColor="rgba(37, 99, 235, 0.08)"
+                      cursor="pointer"
+                      userSelect="none"
+                      _hover={{ color: '#111827' }}
+                      onClick={() => setSortBy(s => s === 'match_desc' ? 'date_desc' : 'match_desc')}
+                      title="Sort by Match %"
+                    >
+                      Match % {sortBy === 'match_desc' ? '▼' : '↕'}
+                    </Th>
+                    <Th
+                      color="#374151"
+                      borderColor="rgba(37, 99, 235, 0.08)"
+                      cursor="pointer"
+                      userSelect="none"
+                      _hover={{ color: '#111827' }}
+                      onClick={() => setSortBy(s => s === 'title_asc' ? 'date_desc' : 'title_asc')}
+                      title="Sort by Role Title"
+                    >
+                      ROLE TITLE {sortBy === 'title_asc' ? '▲' : '↕'}
+                    </Th>
+                    <Th
+                      color="#374151"
+                      borderColor="rgba(37, 99, 235, 0.08)"
+                      cursor="pointer"
+                      userSelect="none"
+                      _hover={{ color: '#111827' }}
+                      onClick={() => setSortBy(s => s === 'company_asc' ? 'date_desc' : 'company_asc')}
+                      title="Sort by Company"
+                    >
+                      COMPANY {sortBy === 'company_asc' ? '▲' : '↕'}
+                    </Th>
+                    <Th color="#374151" borderColor="rgba(37, 99, 235, 0.08)">SKILLS</Th>
+                    <Th
+                      color="#374151"
+                      borderColor="rgba(37, 99, 235, 0.08)"
+                      cursor="pointer"
+                      userSelect="none"
+                      _hover={{ color: '#111827' }}
+                      onClick={() => setSortBy(s => s === 'location_asc' ? 'location_desc' : 'location_asc')}
+                      title="Click to sort by Location"
+                    >
+                      <HStack spacing={1}>
+                        <Text>REALM</Text>
+                        <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={1}>
+                          {sortBy === 'location_asc' ? 'LOC ▲' : sortBy === 'location_desc' ? 'LOC ▼' : sortBy === 'country_asc' ? 'CTRY ▲' : '↕'}
+                        </Badge>
+                      </HStack>
+                    </Th>
+                    <Th color="#374151" textAlign="right" borderColor="rgba(37, 99, 235, 0.08)">ACTIONS</Th>
                   </Tr>
                 </Thead>
                 <Tbody>
-                  {discoveredJobs.map((j, idx) => {
+                  {displayedDiscoveredJobs.map((j, idx) => {
                     const score = j.match_score || 75
                     const isDup = j.is_duplicate
                     const key = j.id || j.canonical_key || idx
+                    const countryName = detectCountry(j.location)
+                    const countryFlag = getCountryFlag(countryName)
+
                     return (
-                      <Tr key={key} _hover={{ bg: 'whiteAlpha.50' }}>
-                        <Td textAlign="center">
+                      <Tr key={key} _hover={{ bg: 'rgba(37, 99, 235, 0.08)' }}>
+                        <Td textAlign="center" borderColor="rgba(37, 99, 235, 0.08)">
                           <Checkbox
                             size="sm"
-                            colorScheme="purple"
                             isChecked={selectedIds.has(j.id || key)}
                             onChange={() => toggleSelect(j.id || key)}
                           />
                         </Td>
-                        <Td>
+                        <Td borderColor="rgba(37, 99, 235, 0.08)">
                           {isDup ? (
-                            <Badge colorScheme="yellow" fontSize="10px">
-                              🛡️ Duplicate (Skipped)
+                            <Badge bg="#374151" color="#090C17" fontSize="xs" px={1.5} py={0.5}>
+                              🛡️ DUP BLOCKED
                             </Badge>
                           ) : (
-                            <Badge colorScheme="green" fontSize="10px">
-                              ✨ New Job Added
+                            <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={1.5} py={0.5}>
+                              ✨ NEW Job
                             </Badge>
                           )}
                         </Td>
-                        <Td>
-                          <Badge
-                            colorScheme={score >= 80 ? 'green' : score >= 70 ? 'cyan' : 'yellow'}
-                            fontSize="xs"
-                            fontWeight="800"
-                          >
-                            {score}%
-                          </Badge>
+                        <Td borderColor="rgba(37, 99, 235, 0.08)">
+                          <Box w="100px">
+                            <Flex justify="space-between" align="center" mb={0.5}>
+                              <Text fontSize="xs" color="#374151">
+                                {score}% Match
+                              </Text>
+                            </Flex>
+                            <Box className="arcade-hp-bar" h="8px">
+                              <Box className="arcade-hp-fill" w={`${score}%`} />
+                            </Box>
+                          </Box>
                         </Td>
-                        <Td>
-                          <Text fontWeight="600" color="white">{j.title}</Text>
+                        <Td borderColor="rgba(37, 99, 235, 0.08)">
+                          <Text fontWeight="700" color="#111827">{j.title}</Text>
                         </Td>
-                        <Td>
-                          <Text color="cyan.300" fontWeight="600">{j.company}</Text>
+                        <Td borderColor="rgba(37, 99, 235, 0.08)">
+                          <Text fontSize="xs" color="#374151">{j.company}</Text>
                         </Td>
-                        <Td maxW="200px">
+                        <Td maxW="200px" borderColor="rgba(37, 99, 235, 0.08)">
                           <HStack spacing={1} wrap="wrap">
                             {(Array.isArray(j.skills) ? j.skills : []).slice(0, 3).map((sk) => (
-                              <Tag key={sk} size="xs" colorScheme="purple">{sk}</Tag>
+                              <Badge key={sk} fontSize="xs" bg="rgba(37, 99, 235, 0.08)" color="#111827" border="1px solid rgba(37, 99, 235, 0.08)">
+                                {sk}
+                              </Badge>
                             ))}
                           </HStack>
                         </Td>
-                        <Td color="gray.300" fontSize="xs">
-                          {j.location || 'Remote / Worldwide'}
+                        <Td color="gray.700" fontSize="xs" borderColor="rgba(37, 99, 235, 0.08)">
+                          <VStack align="start" spacing={1}>
+                            <HStack spacing={1}>
+                              <Text fontSize="xs">{countryFlag}</Text>
+                              <Text isTruncated maxW="140px" title={j.location || 'Remote'}>
+                                {j.location || 'Remote'}
+                              </Text>
+                            </HStack>
+                            <Badge fontSize="xs" bg="rgba(37, 99, 235, 0.08)" color="#2563EB">
+                              {countryName}
+                            </Badge>
+                          </VStack>
                         </Td>
-                        <Td textAlign="right">
-                          <HStack spacing={1.5} justify="flex-end">
-                            {j.id && (
-                              <>
-                                <Button size="xs" variant="outline" leftIcon={<FiFileText />} onClick={() => onSelectJobForCv(j.id)}>
-                                  CV
-                                </Button>
-                                <Button size="xs" variant="outline" leftIcon={<FiMail />} onClick={() => onSelectJobForCoverLetter(j)}>
-                                  Letter
-                                </Button>
-                              </>
-                            )}
-                            {j.job_url && (
-                              <Button as="a" href={j.job_url} target="_blank" size="xs" variant="gradient">
-                                Apply ↗
+                      <Td textAlign="right" borderColor="rgba(37, 99, 235, 0.08)">
+                        <HStack spacing={1.5} justify="flex-end">
+                          {j.id && (
+                            <>
+                              <Button
+                                size="xs"
+                                className="arcade-btn"
+                                leftIcon={<FiFileText />}
+                                onClick={() => onSelectJobForCv(j.id)}
+                              >
+                                CV
                               </Button>
-                            )}
-                            <Button size="xs" variant="outline" onClick={() => onFindHrForCompany(j.company)}>
-                              👥 HR
+                              <Button
+                                size="xs"
+                                className="arcade-btn-orange"
+                                leftIcon={<FiMail />}
+                                onClick={() => onSelectJobForCoverLetter(j)}
+                              >
+                                LETTER
+                              </Button>
+                            </>
+                          )}
+                          {j.job_url && (
+                            <Button
+                              as="a"
+                              href={j.job_url}
+                              target="_blank"
+                              size="xs"
+                              className="arcade-btn-yellow"
+                            >
+                              PORTAL ↗
                             </Button>
-                          </HStack>
-                        </Td>
-                      </Tr>
-                    )
-                  })}
-                </Tbody>
-              </Table>
-            </Box>
-          </CardBody>
-        </Card>
+                          )}
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            fontSize="xs"
+                            borderColor="#2563EB"
+                            color="#111827"
+                            onClick={() => onFindHrForCompany(j.company)}
+                          >
+                            HR 👥
+                          </Button>
+                        </HStack>
+                      </Td>
+                    </Tr>
+                  )
+                })}
+              </Tbody>
+            </Table>
+          </Box>
+        </Box>
       )}
 
       {/* Modal: MCP URL Scraping Details */}
       <Modal isOpen={isUrlModalOpen} onClose={onCloseUrlModal} size="xl">
-        <ModalOverlay />
-        <ModalContent bg="dark.surface" borderColor="rgba(255,255,255,0.1)">
-          <ModalHeader color="white">
+        <ModalOverlay backdropFilter="blur(8px)" bg="blackAlpha.800" />
+        <ModalContent
+          bg="white"
+          border="1px solid" borderColor="gray.200"
+          boxShadow="xs"
+          color="#111827"
+        >
+          <ModalHeader borderBottom="2px solid #2563EB" color="#374151">
             <HStack spacing={2}>
-              <FiZap color="#10B981" />
-              <Text>Scraped via Free MCP Tool</Text>
+              <FiZap color="#2563EB" />
+              <Text>DECRYPTED Job DATA (FREE MCP)</Text>
             </HStack>
           </ModalHeader>
-          <ModalCloseButton />
-          <ModalBody pb={6}>
+          <ModalCloseButton color="#4B5563" />
+          <ModalBody pb={6} pt={4}>
             {mcpUrlResult && (
               <VStack spacing={4} align="stretch">
                 <Box>
-                  <Text fontSize="xs" color="gray.400" textTransform="uppercase">URL</Text>
-                  <Text fontSize="xs" color="cyan.300" wordBreak="break-all">{mcpUrlResult.url}</Text>
+                  <Text fontSize="xs" color="#374151">Job URL</Text>
+                  <Text fontSize="xs" color="gray.700" wordBreak="break-all">{mcpUrlResult.url}</Text>
                 </Box>
                 <Box>
-                  <Text fontSize="xs" color="gray.400" textTransform="uppercase">Extracted Title</Text>
-                  <Heading size="sm" color="white">{mcpUrlResult.title || 'Job Posting'}</Heading>
+                  <Text fontSize="xs" color="#374151">ROLE TITLE</Text>
+                  <Heading size="sm" color="#111827">{mcpUrlResult.title || 'Job Posting'}</Heading>
                 </Box>
                 <Box>
-                  <Text fontSize="xs" color="gray.400" textTransform="uppercase" mb={1}>Extracted Tech Skills</Text>
+                  <Text fontSize="xs" color="#374151" mb={1}>REQUIRED SKILLS</Text>
                   <HStack spacing={1.5} wrap="wrap">
                     {mcpUrlResult.skills?.length > 0 ? (
-                      mcpUrlResult.skills.map((s) => <Tag key={s} size="sm" colorScheme="green">{s}</Tag>)
+                      mcpUrlResult.skills.map((s) => (
+                        <Badge key={s} bg="#2563EB" color="#FFFFFF" fontSize="xs">
+                          {s}
+                        </Badge>
+                      ))
                     ) : (
-                      <Text fontSize="xs" color="gray.400">None detected</Text>
+                      <Text fontSize="xs" color="#4B5563">None detected</Text>
                     )}
                   </HStack>
                 </Box>
                 <Box>
-                  <Text fontSize="xs" color="gray.400" textTransform="uppercase" mb={1}>Clean Description Preview</Text>
+                  <Text fontSize="xs" color="#374151" mb={1}>PARSED DESCRIPTION</Text>
                   <Textarea
                     size="xs"
                     rows={10}
                     isReadOnly
                     value={mcpUrlResult.description}
+                    bg="gray.50"
+                    border="1px solid" borderColor="gray.200"
+                    color="#111827"
                   />
                 </Box>
               </VStack>

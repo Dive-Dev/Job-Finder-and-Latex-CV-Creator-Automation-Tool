@@ -3,50 +3,112 @@ import json
 from ai.jd_analyzer import get_gemini_model
 from utils.parser import clean_json
 
+try:
+    from ai.skill_catalog import normalize_skill, get_skill_weight, ALIAS_TO_CANONICAL
+    _CATALOG_AVAILABLE = True
+except ImportError:
+    _CATALOG_AVAILABLE = False
+    def normalize_skill(s): return s.strip().lower() if s else ""
+    def get_skill_weight(_): return 1
+    ALIAS_TO_CANONICAL = {}
+
+
+def _normalize_skill_set(raw_skills):
+    """Converts a raw list/string of skills to a set of normalized canonical forms."""
+    normalized = set()
+    if isinstance(raw_skills, dict):
+        for cat, slist in raw_skills.items():
+            if isinstance(slist, list):
+                for s in slist:
+                    normalized.add(normalize_skill(s))
+            elif isinstance(slist, str):
+                for s in slist.split(','):
+                    normalized.add(normalize_skill(s.strip()))
+    elif isinstance(raw_skills, list):
+        for s in raw_skills:
+            normalized.add(normalize_skill(s))
+    elif isinstance(raw_skills, str):
+        for s in raw_skills.split(','):
+            normalized.add(normalize_skill(s.strip()))
+    normalized.discard("")
+    return normalized
+
+
+def _skills_match(profile_skill, job_skill):
+    """
+    Checks if a profile skill satisfies a job skill requirement using:
+    1. Exact canonical match
+    2. Substring containment
+    3. Alias/synonym resolution via catalog
+    """
+    ps = normalize_skill(profile_skill)
+    js = normalize_skill(job_skill)
+    if ps == js:
+        return True
+    if ps in js or js in ps:
+        return True
+    # Partial word match (min 3 chars)
+    if len(ps) >= 3 and len(js) >= 3:
+        ps_words = set(ps.split())
+        js_words = set(js.split())
+        if ps_words & js_words:
+            return True
+    return False
+
+
 def calculate_ats_match(profile, job_data):
     """
-    Computes ATS match score between candidate profile and job requirements.
+    Computes accurate ATS match score between candidate profile and job requirements.
+    Uses synonym/alias matching via skill_catalog + weighted scoring for critical skills.
+    Penalizes missing critical skills. Returns scores between 35-98%.
     """
-    profile_skills = set()
-    for cat, slist in profile.get("skills", {}).items():
-        if isinstance(slist, list):
-            for s in slist:
-                profile_skills.add(s.strip().lower())
-        elif isinstance(slist, str):
-            for s in slist.split(','):
-                profile_skills.add(s.strip().lower())
-                
-    job_skills = set()
+    # Build normalized profile skill set from nested dict or flat list
+    profile_skills_raw = profile.get("skills", {})
+    profile_skills = _normalize_skill_set(profile_skills_raw)
+
+    # Also extract skills mentioned in experience bullets
+    for exp in profile.get("experience", []):
+        for bullet in exp.get("bullets", []):
+            # Heuristically extract capitalized technology names from bullets
+            cap_words = re.findall(r'\b([A-Z][a-zA-Z0-9+#.]{1,})\b', bullet)
+            for w in cap_words:
+                ns = normalize_skill(w)
+                if ns:
+                    profile_skills.add(ns)
+
+    # Build normalized job skill set
     raw_job_skills = job_data.get("skills", [])
-    if isinstance(raw_job_skills, list):
-        for s in raw_job_skills:
-            job_skills.add(s.strip().lower())
-    elif isinstance(raw_job_skills, str):
-        for s in raw_job_skills.split(','):
-            job_skills.add(s.strip().lower())
+    if not raw_job_skills and job_data.get("keywords"):
+        raw_job_skills = job_data.get("keywords", [])
+    job_skills = _normalize_skill_set(raw_job_skills)
 
-    # Fallback to keywords if job_skills empty
-    if not job_skills and job_data.get("keywords"):
-        for kw in job_data.get("keywords", []):
-            job_skills.add(kw.strip().lower())
+    # Also extract skills from JD description text (heuristic)
+    if not job_skills or len(job_skills) < 3:
+        desc = job_data.get("description", "")
+        if desc:
+            from ai.jd_analyzer import heuristic_analyze_jd
+            try:
+                parsed = heuristic_analyze_jd(desc[:3000])
+                for s in parsed.get("skills", []):
+                    job_skills.add(normalize_skill(s))
+            except Exception:
+                pass
 
-    # Extract role seniority from job title and profile
+    # Seniority context
     title = (job_data.get("title") or job_data.get("role") or "").lower()
     profile_title = (profile.get("title") or "").lower()
-    
-    # Seniority scoring
-    leadership_keywords = ["staff", "principal", "lead", "director", "architect", "head", "vp"]
-    senior_keywords = ["senior", "sr", "experienced", "iii", "iv", "level 5", "level 6"]
-    entry_keywords = ["junior", "jr", "entry", "intern", "associate", "graduate", "i", "ii"]
-    
-    is_leadership_job = any(k in title for k in leadership_keywords)
-    is_senior_job = any(k in title for k in senior_keywords)
-    is_entry_job = any(k in title for k in entry_keywords)
-    
-    user_is_senior = any(k in profile_title for k in senior_keywords) or any(k in profile_title for k in leadership_keywords)
-    user_is_leadership = any(k in profile_title for k in leadership_keywords)
-    
-    # Base skills matching
+
+    leadership_kw = ["staff", "principal", "lead", "director", "architect", "head", "vp"]
+    senior_kw = ["senior", "sr", "experienced", "iii", "iv", "level 5", "level 6", "l5", "l6"]
+    entry_kw = ["junior", "jr", "entry", "intern", "associate", "graduate", "i", "ii", "l1", "l2"]
+
+    is_leadership_job = any(k in title for k in leadership_kw)
+    is_senior_job = any(k in title for k in senior_kw)
+    is_entry_job = any(k in title for k in entry_kw)
+    user_is_senior = any(k in profile_title for k in senior_kw + leadership_kw)
+    user_is_leadership = any(k in profile_title for k in leadership_kw)
+
+    # ── No job skills detected — conservative high score
     if not job_skills:
         growth_level = "Target Fit"
         growth_score = 88
@@ -56,19 +118,40 @@ def calculate_ats_match(profile, job_data):
             "growth_score": growth_score,
             "growth_level": growth_level,
             "growth_insights": growth_insights,
-            "matched_skills": list(profile_skills)[:5],
+            "matched_skills": [s.title() for s in list(profile_skills)[:5]],
             "missing_skills": [],
             "recommendations": ["Ensure key keywords from the JD are mirrored in your experience bullets."]
         }
 
-    matched = [s for s in job_skills if any(ps in s or s in ps for ps in profile_skills)]
-    missing = [s for s in job_skills if not any(ps in s or s in ps for ps in profile_skills)]
+    # ── Weighted skill matching ──
+    total_weight = 0
+    matched_weight = 0
+    matched_skills = []
+    missing_skills = []
+    critical_missing = []
 
-    ratio = len(matched) / len(job_skills) if job_skills else 0.8
-    # Baseline score between 40% and 98%
+    for js in job_skills:
+        weight = get_skill_weight(js) if _CATALOG_AVAILABLE else 1
+        total_weight += weight
+        # Check if any profile skill satisfies this requirement
+        found = any(_skills_match(ps, js) for ps in profile_skills)
+        if found:
+            matched_weight += weight
+            matched_skills.append(js)
+        else:
+            missing_skills.append(js)
+            if weight >= 3:
+                critical_missing.append(js)
+
+    ratio = matched_weight / total_weight if total_weight > 0 else 0.8
+
+    # Score: 35–98, penalize for critical missing skills
     score = int(min(98, max(35, round(ratio * 100))))
+    if critical_missing:
+        penalty = min(20, len(critical_missing) * 5)
+        score = max(35, score - penalty)
 
-    # Compute Growth Accuracy & Trajectory
+    # ── Growth level & trajectory ──
     growth_score = score
     if is_leadership_job:
         if user_is_leadership:
@@ -97,7 +180,6 @@ def calculate_ats_match(profile, job_data):
         growth_score = max(50, score - 10)
         growth_insights = "Foundation role. May underutilize your full technical bandwidth."
     else:
-        # Mid-level / General
         if user_is_senior:
             growth_level = "Lateral / Safe Bet"
             growth_score = score
@@ -108,18 +190,25 @@ def calculate_ats_match(profile, job_data):
             growth_insights = "Strong core fit for current career phase."
 
     recommendations = []
-    if missing:
-        recommendations.append(f"Add projects or experience demonstrating: {', '.join(missing[:4]).title()}.")
-    recommendations.append("Tailor your work experience bullets using the STAR (Situation, Task, Action, Result) method.")
-    recommendations.append("Place high-priority technical skills at the top of your Skills section.")
+    if critical_missing:
+        recommendations.append(
+            f"🔴 Critical gap: Add projects/experience for: {', '.join(s.title() for s in critical_missing[:4])}."
+        )
+    if missing_skills and not critical_missing:
+        recommendations.append(
+            f"Add projects or experience demonstrating: {', '.join(s.title() for s in missing_skills[:4])}."
+        )
+    recommendations.append("Tailor your work experience bullets using the STAR formula: 'Accomplished [X] as measured by [Y] by doing [Z]'.")
+    recommendations.append("Place high-priority technical skills at the top of your Skills section for ATS robots.")
 
     return {
         "score": score,
         "growth_score": growth_score,
         "growth_level": growth_level,
         "growth_insights": growth_insights,
-        "matched_skills": [m.title() for m in matched],
-        "missing_skills": [m.title() for m in missing],
+        "matched_skills": [m.title() for m in matched_skills],
+        "missing_skills": [m.title() for m in missing_skills],
+        "critical_missing": [m.title() for m in critical_missing],
         "recommendations": recommendations
     }
 
@@ -168,16 +257,28 @@ def tailor_bullet_points(profile, job_data):
     except Exception as e:
         print(f"Error tailoring bullets with Local LLM: {e}")
 
-    # Heuristic tailoring fallback
+    # Heuristic STAR-formula tailoring fallback
+    # Even without LLM, we inject job keywords into bullets meaningfully
     tailored_experience = []
-    target_skills = [s.lower() for s in job_data.get("skills", [])]
+    target_skills = job_data.get("skills", [])
+    job_title = job_data.get("title") or job_data.get("role") or "Software Engineering"
+    company_name = job_data.get("company", "the company")
+    
+    # Top skills to weave into bullets
+    top_target = target_skills[:5] if target_skills else []
+    skills_str = ", ".join(top_target[:3]) if top_target else "core technologies"
+
     for exp in profile.get("experience", []):
         exp_copy = dict(exp)
-        bullets = exp.get("bullets", [])
-        tailored_bullets = []
-        for b in bullets:
-            tailored_bullets.append(b)
-        exp_copy["bullets"] = tailored_bullets
+        bullets = [str(b).strip() for b in (exp.get("bullets") or []) if str(b).strip()]
+        # Never invent metrics or inject skills the candidate does not possess;
+        # prioritize bullets that naturally mention verified/matching target skills.
+        scored = []
+        for idx, b in enumerate(bullets):
+            hits = sum(1 for sk in top_target if sk.lower() in b.lower())
+            scored.append((hits, -idx, b))
+        scored.sort(reverse=True)
+        exp_copy["bullets"] = [item[2] for item in scored]
         tailored_experience.append(exp_copy)
     return tailored_experience
 
@@ -217,12 +318,13 @@ def generate_cold_outreach(profile, job_data):
     except Exception as e:
         print(f"Error generating outreach with Local LLM: {e}")
 
-    # Fallback template
+    # Improved fallback template with actual candidate name
+    recruiter_greeting = "Hi there"
     linkedin_msg = (
-        f"Hi [Hiring Manager/Recruiter Name],\n\n"
-        f"I came across the {role_title} role at {company_name} and was really excited by what the team is building. "
-        f"With my background in {key_skills or 'full-stack engineering'} and building high-performance systems, "
-        f"I'd love to connect and share how my experience could add immediate value to {company_name}.\n\n"
+        f"{recruiter_greeting},\n\n"
+        f"I came across the {role_title} role at {company_name} and was excited by the opportunity. "
+        f"With my background in {key_skills or 'full-stack engineering'} and a proven track record of building "
+        f"high-performance systems, I'd love to connect and explore how I can add immediate value to {company_name}.\n\n"
         f"Best regards,\n{candidate_name}"
     )
     email_subject = f"Application: {role_title} - {candidate_name}"

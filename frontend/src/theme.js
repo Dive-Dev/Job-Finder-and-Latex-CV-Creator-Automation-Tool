@@ -1,37 +1,35 @@
-import { extendTheme } from '@chakra-ui/react'
+﻿import { extendTheme } from '@chakra-ui/react'
 
 const config = {
-  initialColorMode: 'dark',
+  initialColorMode: 'light',
   useSystemColorMode: false,
 }
 
 const theme = extendTheme({
   config,
   fonts: {
-    heading: `'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif`,
-    body: `'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif`,
-    mono: `'JetBrains Mono', monospace`,
+    heading: `'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif`,
+    body: `'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif`,
+    mono: `'JetBrains Mono', ui-monospace, SFMono-Regular, monospace`,
+    pixel: `'Plus Jakarta Sans', 'Inter', sans-serif`,
+    arcade: `'Plus Jakarta Sans', 'Inter', sans-serif`,
+    terminal: `'JetBrains Mono', monospace`,
   },
   colors: {
-    // User Palette:
-    // #525FE1: Royal Blue / Electric Indigo rgb(82, 95, 225)
-    // #F86F03: Sunset Orange rgb(248, 111, 3)
-    // #FFA41B: Warm Amber Yellow rgb(255, 164, 27)
-    // #FFF6F4: Pearl Cream White rgb(255, 246, 244)
     palette: {
-      blue: '#525FE1',
-      orange: '#F86F03',
-      yellow: '#FFA41B',
-      cream: '#FFF6F4',
+      blue: '#2563EB',
+      orange: '#2563EB',
+      yellow: '#374151',
+      cream: '#F8FAFC',
     },
     brand: {
       50: '#f0f2ff',
       100: '#d9ddfc',
       200: '#b5bbf8',
-      300: '#8f98f3',
+      300: '#2563EB',
       400: '#6e79ec',
-      500: '#525FE1', // User #525FE1
-      600: '#424cb8',
+      500: '#2563EB',
+      600: '#4350C8',
       700: '#333b90',
       800: '#262c6b',
       900: '#191c49',
@@ -42,8 +40,8 @@ const theme = extendTheme({
       200: '#fdc39e',
       300: '#fc9f69',
       400: '#fb8435',
-      500: '#F86F03', // User #F86F03
-      600: '#d45700',
+      500: '#2563EB',
+      600: '#DF6302',
       700: '#a34000',
       800: '#732c00',
       900: '#481900',
@@ -54,200 +52,221 @@ const theme = extendTheme({
       200: '#fde799',
       300: '#fcd661',
       400: '#fbc538',
-      500: '#FFA41B', // User #FFA41B
+      500: '#374151',
       600: '#d4830a',
       700: '#a36104',
       800: '#734102',
       900: '#472600',
     },
     dark: {
-      bg: '#0a0d16',
-      card: '#121626',
-      cardHover: '#181e33',
-      border: 'rgba(255, 246, 244, 0.08)',
-      borderHover: 'rgba(82, 95, 225, 0.35)',
-      surface: 'rgba(18, 22, 38, 0.75)',
+      bg: '#0B0F19',
+      card: '#111827',
+      cardHover: '#1F2937',
+      border: 'rgba(148, 163, 184, 0.16)',
+      borderHover: 'rgba(37, 99, 235, 0.08)',
+      surface: '#111827',
     },
-    accent: {
-      blue: '#525FE1',
-      orange: '#F86F03',
-      yellow: '#FFA41B',
-      cream: '#FFF6F4',
-      cyan: '#06b6d4',
-      emerald: '#10b981',
-      violet: '#8b5cf6',
-      rose: '#f43f5e',
-    }
   },
   styles: {
-    global: {
+    global: (props) => ({
       'html, body': {
-        bg: '#0a0d16',
-        color: '#FFF6F4',
+        bg: props.colorMode === 'dark' ? '#0B0F19' : '#FAFAFA',
+        color: props.colorMode === 'dark' ? '#F8FAFC' : '#111827',
         fontSize: '14px',
-        lineHeight: '1.5',
+        lineHeight: '1.55',
       },
       '*': {
         boxSizing: 'border-box',
-        scrollbarWidth: 'thin',
-        scrollbarColor: '#525FE1 #0d1120',
       },
-      '::-webkit-scrollbar': {
-        width: '10px',
-        height: '10px',
-      },
-      '::-webkit-scrollbar-track': {
-        background: '#0d1120',
-        borderRadius: '6px',
-        border: '1px solid rgba(255, 246, 244, 0.08)',
-      },
-      '::-webkit-scrollbar-thumb': {
-        background: '#525FE1',
-        borderRadius: '6px',
-        border: '2px solid #0d1120',
-        boxShadow: 'inset 0 0 6px rgba(255, 246, 244, 0.25)',
-      },
-      '::-webkit-scrollbar-thumb:hover': {
-        background: '#F86F03',
-        boxShadow: '0 0 10px rgba(248, 111, 3, 0.65)',
-      },
-      '::-webkit-scrollbar-thumb:active': {
-        background: '#FFA41B',
-        boxShadow: '0 0 12px rgba(255, 164, 27, 0.85)',
-      },
-      '::-webkit-scrollbar-corner': {
-        background: '#0d1120',
-      },
+    }),
+  },
+  semanticTokens: {
+    colors: {
+      'arcade.bg': { default: '#FAFAFA', _dark: '#0B0F19' },
+      'arcade.card': { default: '#FFFFFF', _dark: '#111827' },
+      'arcade.cardHover': { default: '#F9FAFB', _dark: '#1F2937' },
+      'arcade.cardBorder': { default: '#E5E7EB', _dark: 'rgba(148, 163, 184, 0.16)' },
+      'arcade.surface': { default: '#FFFFFF', _dark: '#111827' },
+      'arcade.text': { default: '#111827', _dark: '#F8FAFC' },
+      'arcade.textMuted': { default: '#6B7280', _dark: '#94A3B8' },
+      'arcade.subtle': { default: '#F9FAFB', _dark: 'rgba(37, 99, 235, 0.14)' },
     },
   },
   components: {
+    Heading: {
+      baseStyle: (props) => ({
+        fontFamily: `'Plus Jakarta Sans', 'Inter', sans-serif`,
+        fontWeight: '700',
+        letterSpacing: '-0.02em',
+        color: props.colorMode === 'dark' ? '#F8FAFC' : '#111827',
+      }),
+    },
     Card: {
-      baseStyle: {
+      baseStyle: (props) => ({
         container: {
-          bg: '#121626',
+          bg: props.colorMode === 'dark' ? '#111827' : '#FFFFFF',
+          color: props.colorMode === 'dark' ? '#F8FAFC' : '#111827',
           border: '1px solid',
-          borderColor: 'rgba(255, 246, 244, 0.08)',
+          borderColor: props.colorMode === 'dark' ? 'rgba(148, 163, 184, 0.16)' : '#E5E7EB',
           borderRadius: 'xl',
-          backdropFilter: 'blur(16px)',
-          boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.4)',
-          transition: 'all 0.2s ease-in-out',
-        }
-      }
+          boxShadow: props.colorMode === 'dark' ? '0 1px 3px rgba(0, 0, 0, 0.3)' : '0 1px 2px rgba(17, 24, 39, 0.04)',
+          transition: 'all 0.15s ease',
+          _hover: {
+            borderColor: props.colorMode === 'dark' ? 'rgba(37, 99, 235, 0.45)' : '#D1D5DB',
+          },
+        },
+      }),
     },
     Button: {
       baseStyle: {
+        fontFamily: `'Inter', 'Plus Jakarta Sans', sans-serif`,
         fontWeight: '600',
         borderRadius: 'lg',
-        transition: 'all 0.2s',
+        letterSpacing: '0',
+        textTransform: 'none',
+        transition: 'all 0.15s ease',
       },
       variants: {
         solid: {
-          bg: '#525FE1',
-          color: '#FFF6F4',
+          bg: '#2563EB',
+          color: '#FFFFFF',
           _hover: {
-            bg: '#424cb8',
+            bg: '#1D4ED8',
             transform: 'translateY(-1px)',
-            boxShadow: '0 4px 14px 0 rgba(82, 95, 225, 0.45)',
+            boxShadow: '0 4px 12px rgba(37, 99, 235, 0.22)',
           },
           _active: {
             transform: 'translateY(0)',
-          }
+          },
         },
         gradient: {
-          bgGradient: 'linear(to-r, #525FE1 0%, #F86F03 100%)',
-          color: '#FFF6F4',
+          bg: '#0F172A',
+          color: '#FFFFFF',
           _hover: {
-            bgGradient: 'linear(to-r, #424cb8 0%, #FFA41B 100%)',
+            bg: '#1E293B',
             transform: 'translateY(-1px)',
-            boxShadow: '0 4px 18px 0 rgba(248, 111, 3, 0.45)',
-          }
+            boxShadow: '0 4px 12px rgba(15, 23, 42, 0.18)',
+          },
+          _active: {
+            transform: 'translateY(0)',
+          },
         },
         retroOrange: {
-          bg: '#F86F03',
-          color: '#FFF6F4',
+          bg: '#2563EB',
+          color: '#FFFFFF',
           _hover: {
-            bg: '#d45700',
+            bg: '#DF6302',
             transform: 'translateY(-1px)',
-            boxShadow: '0 4px 16px 0 rgba(248, 111, 3, 0.45)',
-          }
+            boxShadow: '0 4px 12px rgba(37, 99, 235, 0.08)',
+          },
+          _active: {
+            transform: 'translateY(0)',
+          },
         },
         retroYellow: {
-          bg: '#FFA41B',
-          color: '#0a0d16',
-          fontWeight: '700',
+          bg: '#374151',
+          color: '#0F172A',
+          fontWeight: '600',
           _hover: {
-            bg: '#d4830a',
-            color: '#FFF6F4',
+            bg: '#E89310',
             transform: 'translateY(-1px)',
-            boxShadow: '0 4px 16px 0 rgba(255, 164, 27, 0.45)',
-          }
+          },
+          _active: {
+            transform: 'translateY(0)',
+          },
         },
-        ghost: {
-          color: 'gray.300',
+        ghost: (props) => ({
+          color: props.colorMode === 'dark' ? '#CBD5E1' : '#475569',
           _hover: {
-            bg: 'rgba(255, 246, 244, 0.06)',
-            color: '#FFF6F4',
-          }
-        },
-        outline: {
-          borderColor: 'rgba(255, 246, 244, 0.14)',
-          color: '#FFF6F4',
+            bg: props.colorMode === 'dark' ? 'rgba(148, 163, 184, 0.1)' : '#F1F5F9',
+            color: props.colorMode === 'dark' ? '#F8FAFC' : '#0F172A',
+          },
+        }),
+        outline: (props) => ({
+          border: '1px solid',
+          borderColor: props.colorMode === 'dark' ? 'rgba(148, 163, 184, 0.25)' : '#CBD5E1',
+          color: props.colorMode === 'dark' ? '#F8FAFC' : '#0F172A',
+          bg: 'transparent',
           _hover: {
-            bg: 'rgba(82, 95, 225, 0.1)',
-            borderColor: '#525FE1',
-          }
-        }
-      }
+            bg: props.colorMode === 'dark' ? 'rgba(148, 163, 184, 0.08)' : '#F8FAFC',
+            borderColor: '#2563EB',
+          },
+        }),
+      },
     },
     Badge: {
       baseStyle: {
-        borderRadius: 'full',
-        px: 2.5,
+        fontFamily: `'Inter', sans-serif`,
+        borderRadius: 'md',
+        px: 2,
         py: 0.5,
-        fontWeight: '700',
+        fontWeight: '600',
         fontSize: 'xs',
         textTransform: 'none',
-      }
+        letterSpacing: '0',
+      },
     },
     Input: {
       variants: {
-        outline: {
+        outline: (props) => ({
           field: {
-            bg: 'rgba(0, 0, 0, 0.3)',
+            bg: props.colorMode === 'dark' ? '#0B0F19' : '#FFFFFF',
             border: '1px solid',
-            borderColor: 'rgba(255, 246, 244, 0.1)',
+            borderColor: props.colorMode === 'dark' ? 'rgba(148, 163, 184, 0.22)' : '#E5E7EB',
             borderRadius: 'lg',
+            color: props.colorMode === 'dark' ? '#F8FAFC' : '#111827',
+            fontFamily: `'Inter', sans-serif`,
             _hover: {
-              borderColor: '#8f98f3',
+              borderColor: props.colorMode === 'dark' ? 'rgba(148, 163, 184, 0.4)' : '#D1D5DB',
             },
             _focus: {
-              borderColor: '#525FE1',
-              boxShadow: '0 0 0 1px #525FE1',
-            }
-          }
-        }
-      }
+              borderColor: '#2563EB',
+              boxShadow: '0 0 0 1px #2563EB',
+            },
+          },
+        }),
+      },
     },
     Select: {
       variants: {
-        outline: {
+        outline: (props) => ({
           field: {
-            bg: 'rgba(0, 0, 0, 0.3)',
+            bg: props.colorMode === 'dark' ? '#0B0F19' : '#FFFFFF',
             border: '1px solid',
-            borderColor: 'rgba(255, 246, 244, 0.1)',
+            borderColor: props.colorMode === 'dark' ? 'rgba(148, 163, 184, 0.22)' : '#E5E7EB',
             borderRadius: 'lg',
+            color: props.colorMode === 'dark' ? '#F8FAFC' : '#111827',
+            fontFamily: `'Inter', sans-serif`,
             _hover: {
-              borderColor: '#8f98f3',
+              borderColor: props.colorMode === 'dark' ? 'rgba(148, 163, 184, 0.4)' : '#D1D5DB',
             },
             _focus: {
-              borderColor: '#525FE1',
-              boxShadow: '0 0 0 1px #525FE1',
-            }
-          }
-        }
-      }
-    }
-  }
+              borderColor: '#2563EB',
+              boxShadow: '0 0 0 1px #2563EB',
+            },
+          },
+        }),
+      },
+    },
+    Table: {
+      variants: {
+        simple: (props) => ({
+          th: {
+            fontFamily: `'Inter', sans-serif`,
+            fontSize: 'xs',
+            fontWeight: '600',
+            color: props.colorMode === 'dark' ? '#94A3B8' : '#64748B',
+            letterSpacing: '0.02em',
+            textTransform: 'uppercase',
+            borderColor: props.colorMode === 'dark' ? 'rgba(148, 163, 184, 0.14)' : '#E2E8F0',
+          },
+          td: {
+            borderColor: props.colorMode === 'dark' ? 'rgba(148, 163, 184, 0.1)' : '#F1F5F9',
+          },
+        }),
+      },
+    },
+  },
 })
 
 export default theme

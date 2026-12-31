@@ -261,7 +261,11 @@ docker-compose up -d
 
 - **JobPulse AI Web Studio:** [http://localhost:5000](http://localhost:5000)
 - **n8n Workflow Automation Platform:** [http://localhost:5678](http://localhost:5678)
-- **Pre-built Workflow:** Located at `n8n/workflows/jobpulse_autonomous_agent_workflow.json` (runs scheduled morning crawls, company studying, and agent auto-training).
+- **Pre-built Workflow:** Located at `n8n/workflows/jobpulse_autonomous_agent_workflow.json` (runs company research, launches & polls the autonomous agent, triggers post-mission auto-training, and emails a daily digest if SMTP is configured).
+- **Import Workflow into n8n:**
+  ```bash
+  docker compose exec n8n n8n import:workflow --input=/home/node/workflows/jobpulse_autonomous_agent_workflow.json
+  ```
 
 ---
 
