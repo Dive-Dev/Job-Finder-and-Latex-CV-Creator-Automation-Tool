@@ -31,16 +31,16 @@ body.chakra-ui-dark, [data-theme="dark"] {
   color: #F8FAFC !important;
 }
 
-/* Light Mode Theme (Practical Default) */
+/* Light Mode Theme (White Background & Black Text) */
 body.chakra-ui-light, [data-theme="light"] {
-  --arcade-bg-color: #FAFAFA;
+  --arcade-bg-color: #FFFFFF;
   --arcade-card-bg: #FFFFFF;
   --arcade-card-hover: #F9FAFB;
   --arcade-text-main: #111827;
   --arcade-text-muted: #6B7280;
   --arcade-border-color: #E5E7EB;
   --arcade-shadow-color: rgba(17, 24, 39, 0.04);
-  background-color: #FAFAFA !important;
+  background-color: #FFFFFF !important;
   color: #111827 !important;
 }
 
@@ -141,8 +141,16 @@ html, body {
   box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2) !important;
 }
 
+.arcade-btn-orange *,
+.chakra-ui-light .arcade-card .arcade-btn-orange,
+.chakra-ui-light .arcade-card .arcade-btn-orange span,
+.chakra-ui-light .arcade-card .arcade-btn-orange svg {
+  color: #FFFFFF !important;
+}
+
 .arcade-btn-orange:hover {
   background-color: #1D4ED8 !important;
+  color: #FFFFFF !important;
   transform: translateY(-1px) !important;
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25) !important;
 }
@@ -182,6 +190,23 @@ html, body {
 [data-theme="light"] .arcade-card p,
 [data-theme="light"] .arcade-card label {
   color: #111827;
+}
+
+.chakra-ui-light label,
+.chakra-ui-light .chakra-form__label,
+.chakra-ui-light th,
+[data-theme="light"] label,
+[data-theme="light"] .chakra-form__label,
+[data-theme="light"] th {
+  color: #111827 !important;
+  background-color: #FFFFFF !important;
+}
+
+.chakra-ui-light .chakra-badge,
+[data-theme="light"] .chakra-badge {
+  background-color: #FFFFFF !important;
+  color: #111827 !important;
+  border: 1px solid #E5E7EB !important;
 }
 
 .arcade-card:hover {

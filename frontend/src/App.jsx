@@ -29,7 +29,6 @@ import SettingsTab from './components/SettingsTab'
 import ProfileTab from './components/ProfileTab'
 import NewJobModal from './components/NewJobModal'
 import OutreachModal from './components/OutreachModal'
-import LoginModal from './components/LoginModal'
 
 const VALID_TABS = [
   'agent',
@@ -122,12 +121,6 @@ export default function App() {
     onClose: onCloseOutreach,
   } = useDisclosure()
 
-  const {
-    isOpen: isLoginOpen,
-    onOpen: onOpenLogin,
-    onClose: onCloseLogin,
-  } = useDisclosure()
-
   // Load Initial Data
   const loadStats = useCallback(async () => {
     try {
@@ -215,7 +208,7 @@ export default function App() {
   }
 
   // Color mode dynamic values
-  const appBg = useColorModeValue('#F4F6FC', '#090C17')
+  const appBg = useColorModeValue('#FFFFFF', '#090C17')
   const appText = useColorModeValue('#0E121E', '#111827')
   const footerBg = useColorModeValue('rgba(255, 255, 255, 0.98)', 'rgba(9, 12, 23, 0.98)')
   const footerText = useColorModeValue('#2D3748', '#111827')
@@ -239,7 +232,7 @@ export default function App() {
           activeTab={activeTab}
           onOpenAddJob={onOpenAddJob}
           currentUser={profile}
-          onOpenLogin={onOpenLogin}
+          onOpenLogin={() => setActiveTab('profile')}
           onOpenMobileNav={onOpenMobileNav}
         />
 
@@ -415,16 +408,6 @@ export default function App() {
       onClose={onCloseOutreach}
       contact={outreachContact}
       profile={profile}
-    />
-
-    <LoginModal
-      isOpen={isLoginOpen}
-      onClose={onCloseLogin}
-      currentUser={profile}
-      onLoginSuccess={(newProfile) => {
-        setProfile(newProfile)
-        refreshAll()
-      }}
     />
   </Flex>
 )

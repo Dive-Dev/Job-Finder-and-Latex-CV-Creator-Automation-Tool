@@ -4,6 +4,9 @@ import os
 DEFAULT_PROFILE_DIR = os.path.join(
     os.path.dirname(os.path.dirname(__file__)), "output", "browser_profile"
 )
+DEFAULT_VIDEO_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)), "output", "browser_videos"
+)
 
 
 class BrowserManager:
@@ -12,9 +15,11 @@ class BrowserManager:
     Never extracts, reads, logs, or stores passwords, cookies, or session tokens.
     """
 
-    def __init__(self, profile_dir=None, headless=False):
+    def __init__(self, profile_dir=None, headless=False, record_video=False, video_dir=None):
         self.profile_dir = profile_dir or DEFAULT_PROFILE_DIR
         self.headless = headless
+        self.record_video = record_video
+        self.video_dir = video_dir or DEFAULT_VIDEO_DIR
         self._playwright = None
         self._context = None
 
@@ -37,11 +42,16 @@ class BrowserManager:
 
         os.makedirs(self.profile_dir, exist_ok=True)
         self._playwright = sync_playwright().start()
-        self._context = self._playwright.chromium.launch_persistent_context(
-            user_data_dir=self.profile_dir,
-            headless=self.headless,
-            viewport={"width": 1280, "height": 840},
-        )
+        launch_kwargs = {
+            "user_data_dir": self.profile_dir,
+            "headless": self.headless,
+            "viewport": {"width": 1280, "height": 840},
+        }
+        if self.record_video:
+            os.makedirs(self.video_dir, exist_ok=True)
+            launch_kwargs["record_video_dir"] = self.video_dir
+            launch_kwargs["record_video_size"] = {"width": 1280, "height": 840}
+        self._context = self._playwright.chromium.launch_persistent_context(**launch_kwargs)
         return self._context
 
     def new_page(self):

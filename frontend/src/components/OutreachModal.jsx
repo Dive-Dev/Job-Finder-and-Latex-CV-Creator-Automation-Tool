@@ -108,7 +108,7 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
       if (res.delivered) {
         setDeliveryStatus({ success: true, message: `Dispatched to ${recipientEmail} via SMTP!` })
         toast({
-          title: 'TRANSMISSION SENT VIA SMTP!',
+          title: 'Email Sent via SMTP',
           description: `Delivered to ${recipientEmail}.`,
           status: 'success',
           duration: 4000,
@@ -166,14 +166,14 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
       >
         <ModalHeader borderBottom="2px solid #2563EB" color="#374151">
           <Text fontSize="sm">
-            TRANSMIT OUTREACH // Company ALLY DISPATCH
+            Send Outreach Message
           </Text>
         </ModalHeader>
         <ModalCloseButton color="#374151" />
 
         <ModalBody py={4}>
           <Text fontSize="xs" color="#374151" mb={3}>
-            TARGET Company ALLY: {contact?.name} ({contact?.role_category || contact?.department || 'Engineering'}) @ {contact?.company}
+            Recipient: {contact?.name} ({contact?.role_category || contact?.department || 'Engineering'}) @ {contact?.company}
           </Text>
 
           <Flex gap={3} wrap={{ base: 'wrap', sm: 'nowrap' }} mb={4}>
@@ -221,7 +221,7 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
           <Box mb={4} p={3} className="arcade-card" bg="gray.50" border="1px solid #2563EB">
             <FormControl>
               <Flex justify="space-between" align="center" mb={1}>
-                <FormLabel fontSize="xs" color="#374151" mb={0}>RECIPIENT EMAIL TRANSMISSION</FormLabel>
+                <FormLabel fontSize="xs" color="#374151" mb={0}>RECIPIENT EMAIL</FormLabel>
                 {contact?.email_confidence && (
                   <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
                     {contact.email_confidence} DELIVERABILITY
@@ -258,10 +258,10 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
           <Box mb={4} p={3} className="arcade-card" bg="gray.50" border="1px solid #2563EB">
             <Flex justify="space-between" align="center" mb={1.5}>
               <Text fontSize="xs" color="#374151">
-                🔗 LINKEDIN SHORT TRANSMISSION (MAX 300 CHARS)
+                LinkedIn Connection Note (Max 300 Chars)
               </Text>
               <HStack spacing={2}>
-                <Badge bg={isOverLimit ? '#d9534f' : '#2563EB'} color="#111827" fontSize="xs">
+                <Badge bg={isOverLimit ? '#d9534f' : '#2563EB'} color="#FFFFFF" fontSize="xs">
                   {noteLength} / 300
                 </Badge>
                 <Button size="2xs" className="arcade-btn" leftIcon={<FiCopy />} onClick={() => handleCopy(connectionNote, 'LinkedIn Note')}>
@@ -284,7 +284,7 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
           <Box p={3} className="arcade-card" bg="gray.50" border="1px solid #2563EB">
             <Flex justify="space-between" align="center" mb={1.5}>
               <Text fontSize="xs" color="#374151">
-                📧 IN-DEPTH REFERRAL TRANSMISSION DRAFT
+                Referral Email Draft
               </Text>
               <HStack spacing={2}>
                 <Button size="2xs" className="arcade-btn" leftIcon={<FiCopy />} onClick={() => handleCopy(`Subject: ${emailSubject}\n\n${emailBody}`, 'Email draft')}>
@@ -333,7 +333,7 @@ export default function OutreachModal({ isOpen, onClose, contact, profile = {} }
                 loadingText="Dispatching..."
                 onClick={handleSendViaSmtp}
               >
-                DISPATCH VIA SMTP 🚀
+                Send via SMTP
               </Button>
             </Flex>
           </Box>

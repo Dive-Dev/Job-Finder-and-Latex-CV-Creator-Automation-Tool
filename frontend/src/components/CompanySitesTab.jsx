@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react'
+import React, { useState } from 'react'
 import {
   Box,
   Flex,
@@ -61,7 +61,7 @@ export default function CompanySitesTab({ refreshJobs, onSelectJobForCv, onSelec
       })
       if (res.success && res.jobs) {
         setScrapedJobs(res.jobs)
-        toast({ title: `RECON COMPLETE: Scraped ${res.jobs.length} live openings!`, status: 'success', duration: 3000 })
+        toast({ title: `Found ${res.jobs.length} live openings!`, status: 'success', duration: 3000 })
         refreshJobs()
       } else {
         toast({ title: 'No Openings Found', description: res.error, status: 'warning' })
@@ -103,7 +103,7 @@ export default function CompanySitesTab({ refreshJobs, onSelectJobForCv, onSelec
         boxShadow="xs"
       >
         <Text fontSize="xs" color="#374151" mb={1}>
-          🏢 TARGET Company SCOUT // LIVE VACANCY RECON
+          Company Career Portal Search
         </Text>
         <Text fontSize="xs" color="#4B5563" mb={4}>
           Extracts live openings, official apply links, and portal endpoints for any target company.
@@ -138,7 +138,7 @@ export default function CompanySitesTab({ refreshJobs, onSelectJobForCv, onSelec
             </FormControl>
 
             <FormControl>
-              <FormLabel fontSize="xs" color="#374151" mb={1}>REALM / LOCATION</FormLabel>
+              <FormLabel fontSize="xs" color="#374151" mb={1}>LOCATION</FormLabel>
               <Input
                 size="sm"
                 value={location}
@@ -165,7 +165,7 @@ export default function CompanySitesTab({ refreshJobs, onSelectJobForCv, onSelec
         {/* Quick Lookup Chips */}
         <Box mt={4} pt={3} borderTop="2px dashed rgba(37, 99, 235, 0.08)">
           <Text fontSize="xs" color="#374151" mb={2}>
-            ⚡ QUICK Company PRESETS:
+            Quick Company Presets:
           </Text>
           <HStack spacing={2} wrap="wrap">
             {quickChips.map((c) => (
@@ -210,7 +210,7 @@ export default function CompanySitesTab({ refreshJobs, onSelectJobForCv, onSelec
             <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={3}>
               <Box>
                 <Text fontSize="xs" color="#374151">
-                  📊 SCOUTED OPENINGS ({displayedJobs.length} / {scrapedJobs.length} LIVE ITEMS)
+                  Openings Found ({displayedJobs.length} / {scrapedJobs.length})
                 </Text>
                 <Text fontSize="xs" color="#4B5563" mt={0.5}>
                   Sorted and filtered by Location and Country.
@@ -229,7 +229,7 @@ export default function CompanySitesTab({ refreshJobs, onSelectJobForCv, onSelec
                   color="#111827"
                   title="Filter by Country"
                 >
-                  <option value="All">🌐 ALL COUNTRIES</option>
+                  <option value="All">All Countries</option>
                   {uniqueCountries.map((c) => (
                     <option key={c.country} value={c.country}>
                       {c.flag} {c.country} ({c.count})
@@ -250,7 +250,7 @@ export default function CompanySitesTab({ refreshJobs, onSelectJobForCv, onSelec
                 >
                   {MATCH_PERCENT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      🎯 {opt.label}
+                      {opt.label}
                     </option>
                   ))}
                 </Select>
@@ -266,20 +266,20 @@ export default function CompanySitesTab({ refreshJobs, onSelectJobForCv, onSelec
                   color="#111827"
                   title="Sort Vacancies"
                 >
-                  <option value="location_asc">📍 LOC (A → Z)</option>
-                  <option value="location_desc">📍 LOC (Z → A)</option>
-                  <option value="country_asc">🌐 COUNTRY (A → Z)</option>
-                  <option value="match_desc">⚡ Match % (HIGH)</option>
-                  <option value="company_asc">🏢 Company (A → Z)</option>
-                  <option value="title_asc">💼 ROLE (A → Z)</option>
-                  <option value="date_desc">🕒 NEWEST</option>
+                  <option value="location_asc">Location (A → Z)</option>
+                  <option value="location_desc">Location (Z → A)</option>
+                  <option value="country_asc">Country (A → Z)</option>
+                  <option value="match_desc">Match % (High → Low)</option>
+                  <option value="company_asc">Company (A → Z)</option>
+                  <option value="title_asc">Role (A → Z)</option>
+                  <option value="date_desc">Newest</option>
                 </Select>
               </HStack>
             </Flex>
 
             <Box overflowX="auto" border="1px solid" borderColor="gray.200" borderRadius="sm">
               <Table variant="simple" size="sm">
-                <Thead bg="rgba(9, 12, 23, 0.95)">
+                <Thead bg="gray.50">
                   <Tr>
                     <Th
                       color="#374151"

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react'
+import React, { useState } from 'react'
 import {
   Box,
   Flex,
@@ -77,7 +77,7 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
           setMockPracticeQuestion(res.prep_pack.technical_questions[0].question)
         }
         toast({
-          title: 'BOSS BATTLE PREP PACK GENERATED!',
+          title: 'Interview Prep Pack Generated',
           description: `Loaded tailored technical & company Q&A for ${company}.`,
           status: 'success',
           duration: 3500,
@@ -111,7 +111,7 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
       setEvaluating(false)
       const wordCount = userAnswer.trim().split(/\s+/).length
       setEvalFeedback({
-        score: wordCount > 60 ? '95/100 XP' : '84/100 XP',
+        score: wordCount > 60 ? '95/100' : '84/100',
         verdict: wordCount > 60 ? 'High Technical Depth & Architecture Mastery' : 'Good Foundation — Add Quantifiable Metrics',
         strengths: [
           'Directly addresses system components and design trade-offs',
@@ -140,14 +140,14 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
           <Box>
             <HStack spacing={2.5} mb={1}>
               <Text fontSize="md" color="#111827">
-                BOSS BATTLE SIMULATOR // INTERVIEW & TECH PREP PACK
+                Interview Prep Simulator
               </Text>
               <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2} py={0.5}>
-                STAGE 4 BOSS
+                INTERVIEW PREP
               </Badge>
             </HStack>
             <Text fontSize="xs" color="gray.700">
-              Generate role-specific system design questions, Company architecture breakdowns, STAR formula behavioral scripts, and interactive mock battle practice.
+              Generate role-specific system design questions, company architecture breakdowns, STAR behavioral scripts, and interactive mock interview practice.
             </Text>
           </Box>
         </Flex>
@@ -166,7 +166,7 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
           >
             <VStack spacing={4} align="stretch">
               <Text fontSize="xs" color="#374151">
-                TARGET BOSS ARENA
+                Target Role & Company
               </Text>
 
               {jobs.length > 0 && (
@@ -239,7 +239,7 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
                 onClick={handleGeneratePrep}
                 w="full"
               >
-                CRAFT BOSS PREP PACK ⚡
+                Generate Interview Prep Pack
               </Button>
             </VStack>
           </Box>
@@ -248,21 +248,21 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
           <Box
             className="arcade-card"
             p={4}
-            bg="rgba(9, 12, 23, 0.95)"
+            bg="white"
             border="1px solid" borderColor="gray.200"
             boxShadow="xs"
           >
             <HStack spacing={2} mb={2}>
               <FiAward color="#374151" />
               <Text fontSize="xs" color="#374151">
-                4-PILLAR BATTLE STRATEGY
+                4-Pillar Interview Strategy
               </Text>
             </HStack>
             <VStack spacing={1.5} align="stretch" fontSize="xs" color="gray.700">
               <Text>• <b style={{ color: '#374151' }}>Technical:</b> Focus on trade-offs (memory vs CPU, latency vs throughput).</Text>
-              <Text>• <b style={{ color: '#374151' }}>Company Lore:</b> Reference actual products and architectural scale.</Text>
+              <Text>• <b style={{ color: '#374151' }}>Company Context:</b> Reference actual products and architectural scale.</Text>
               <Text>• <b style={{ color: '#374151' }}>Behavioral:</b> Structure answers strictly in STAR formula.</Text>
-              <Text>• <b style={{ color: '#374151' }}>Boss Closing:</b> Ask high-signal architectural questions.</Text>
+              <Text>• <b style={{ color: '#374151' }}>Closing Questions:</b> Ask high-signal architectural questions.</Text>
             </VStack>
           </Box>
         </VStack>
@@ -282,9 +282,8 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
               p={8}
               textAlign="center"
             >
-              <Box fontSize="4xl">⚔️</Box>
               <Text fontSize="sm" color="#374151">
-                BOSS SIMULATOR READY
+                Interview Simulator Ready
               </Text>
               <Text color="#4B5563" fontSize="xs" maxW="450px">
                 Select a target Job or enter company details, then generate your interview master pack to view tailored technical Q&A, system design walkthroughs, and STAR leadership guides.
@@ -295,7 +294,7 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
                 mt={2}
                 onClick={handleGeneratePrep}
               >
-                CRAFT AMAZON SAMPLE PACK
+                Generate Sample Prep Pack
               </Button>
             </Flex>
           )}
@@ -314,7 +313,7 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
             >
               <Spinner size="xl" color="#374151" thickness="3px" speed="0.8s" />
               <Text fontSize="xs" color="#374151">
-                SYNTHESIZING BOSS BATTLE STRATEGY...
+                Synthesizing Interview Prep Pack...
               </Text>
               <Text color="#4B5563" fontSize="xs">
                 Analyzing role requirements, researching company products, and crafting model STAR answers.
@@ -476,19 +475,19 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
               <Box
                 className="arcade-card"
                 p={5}
-                bg="rgba(9, 12, 23, 0.98)"
+                bg="white"
                 border="1px solid" borderColor="gray.200"
                 boxShadow="xs"
               >
                 <Flex align="center" gap={2} mb={3}>
                   <FiZap color="#374151" />
                   <Text fontSize="xs" color="#374151">
-                    ⚡ INTERACTIVE MOCK BATTLE SIMULATOR
+                    Interactive Mock Interview Simulator
                   </Text>
                 </Flex>
 
                 <Text fontSize="xs" color="#4B5563" mb={3}>
-                  Practice typing your verbal response to simulate the interview pressure, then submit for AI critique and XP rating.
+                  Practice typing your verbal response to simulate interview pressure, then submit for AI feedback and scoring.
                 </Text>
 
                 <Box p={3} bg="white" border="1px solid" borderColor="gray.200" mb={3}>
@@ -520,7 +519,7 @@ export default function InterviewPrepTab({ jobs = [], profile = {} }) {
                   onClick={handleEvaluateAnswer}
                   isDisabled={!userAnswer.trim()}
                 >
-                  SUBMIT ANSWER FOR AI CRITIQUE 🏆
+                  Submit Answer for AI Feedback
                 </Button>
 
                 {evalFeedback && (

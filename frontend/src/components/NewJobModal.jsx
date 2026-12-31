@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react'
+import React, { useState } from 'react'
 import {
   Modal,
   ModalOverlay,
@@ -118,7 +118,7 @@ export default function NewJobModal({ isOpen, onClose, onJobAdded }) {
                   />
                 </FormControl>
                 <FormControl flex={1.2}>
-                  <FormLabel fontSize="xs" color="#374151" mb={1}>INITIAL STAGE</FormLabel>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>INITIAL STATUS</FormLabel>
                   <Select
                     size="sm"
                     value={status}

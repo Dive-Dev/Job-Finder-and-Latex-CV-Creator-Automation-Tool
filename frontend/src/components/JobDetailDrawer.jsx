@@ -1,4 +1,4 @@
-﻿import React from 'react'
+import React from 'react'
 import {
   Drawer,
   DrawerOverlay,
@@ -114,7 +114,7 @@ export default function JobDetailDrawer({
               </Badge>
             )}
             <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
-              STAGE: {job.status || 'Wishlist'}
+              STATUS: {job.status || 'Wishlist'}
             </Badge>
           </HStack>
         </DrawerHeader>
@@ -132,7 +132,7 @@ export default function JobDetailDrawer({
             >
               <Flex justify="space-between" align="center">
                 <Text fontSize="xs" color="#374151">
-                  Job STAGE:
+                  Application Status:
                 </Text>
                 <Select
                   size="xs"
@@ -156,7 +156,7 @@ export default function JobDetailDrawer({
             {skills.length > 0 && (
               <Box>
                 <Text fontSize="xs" color="#374151" mb={2}>
-                  REQUIRED ABILITIES & SPELLS
+                  Required Skills
                 </Text>
                 <Flex wrap="wrap" gap={1.5}>
                   {skills.map((s, idx) => (
@@ -180,7 +180,7 @@ export default function JobDetailDrawer({
             {/* Description */}
             <Box>
               <Text fontSize="xs" color="#374151" mb={2}>
-                Job OBJECTIVES & LORE
+                Job Description
               </Text>
               <Box
                 p={4}
@@ -202,7 +202,7 @@ export default function JobDetailDrawer({
             {/* Studio Shortcuts */}
             <Box pt={1}>
               <Text fontSize="xs" color="#374151" mb={2}>
-                ACTIONS & POWER-UPS
+                Actions
               </Text>
               <VStack spacing={2.5} align="stretch">
                 <Button
@@ -215,7 +215,7 @@ export default function JobDetailDrawer({
                     onSelectCv && onSelectCv(job.id)
                   }}
                 >
-                  CRAFT LATEX CV FOR THIS ROLE
+                  Tailor LaTeX Resume for This Role
                 </Button>
                 <Button
                   size="sm"
@@ -227,7 +227,7 @@ export default function JobDetailDrawer({
                     onSelectCoverLetter && onSelectCoverLetter(job)
                   }}
                 >
-                  TRANSMIT 4-PARAGRAPH COVER LETTER
+                  Generate 4-Paragraph Cover Letter
                 </Button>
                 <Button
                   size="sm"
@@ -239,7 +239,7 @@ export default function JobDetailDrawer({
                     onSelectPrep && onSelectPrep(job)
                   }}
                 >
-                  ENTER BOSS INTERVIEW PREP PACK
+                  Open Interview Prep Pack
                 </Button>
                 <Button
                   size="sm"
@@ -254,7 +254,7 @@ export default function JobDetailDrawer({
                     onFindHr && onFindHr(job.company)
                   }}
                 >
-                  SCOUT Company ALLIES & HR FOR {job.company}
+                  Find Contacts & HR for {job.company}
                 </Button>
               </VStack>
             </Box>

@@ -162,8 +162,8 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
           },
         }))
         toast({
-          title: 'RESUME SCROLL DECRYPTED!',
-          description: `Extracted character stats and ${Object.values(p.skills || {}).flat().length} key abilities.`,
+          title: 'Resume Parsed',
+          description: `Extracted profile details and ${Object.values(p.skills || {}).flat().length} skills.`,
           status: 'success',
           duration: 3500,
         })
@@ -233,7 +233,7 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
 
   return (
     <Box maxW="1500px" mx="auto" pb={12} py={2}>
-      {/* Retro Arcade Marquee Banner */}
+      {/* Header Banner */}
       <Box
         className="arcade-card"
         mb={6}
@@ -246,17 +246,14 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
           <Box>
             <HStack spacing={2.5} align="center" mb={1} wrap="wrap">
               <Text fontSize="md" color="#111827">
-                Candidate CHARACTER SHEET // {profile.name || 'DIVESH S'} (LVL 99)
+                Candidate Profile {profile.name ? `— ${profile.name}` : ''}
               </Text>
-              <Badge bg="#374151" color="#090C17" fontSize="xs" px={2} py={0.5}>
-                [P1 READY]
-              </Badge>
               <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2} py={0.5}>
-                [₹9 LPA+ TARGET]
+                PROFILE
               </Badge>
             </HStack>
             <Text fontSize="xs" color="gray.700">
-              Configure your core Candidate attributes, target company brackets, and tech skill inventory. All autonomous agents adapt ATS match scoring and LaTeX CV generation to this character sheet.
+              Configure your core candidate attributes, target companies, and technical skills. All agents adapt ATS match scoring and LaTeX CV generation to your profile.
             </Text>
           </Box>
 
@@ -279,7 +276,7 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
               isLoading={saving}
               px={5}
             >
-              SAVE STATS 💾
+              Save Profile
             </Button>
           </HStack>
         </Flex>
@@ -290,26 +287,26 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
         className="arcade-card"
         mb={6}
         p={5}
-        bg="rgba(9, 12, 23, 0.95)"
+        bg="white"
         border="1px solid" borderColor="gray.200"
         boxShadow="xs"
       >
         <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} spacing={4} align="center">
           <Box borderRight={{ lg: '2px solid rgba(37, 99, 235, 0.08)' }} pr={{ lg: 4 }}>
             <Text fontSize="xs" color="#374151" mb={1}>
-              Candidate RANK / TIER
+              Candidate Level / Seniority
             </Text>
             <Text fontSize="xs" color="#111827">
-              {persona.seniority_bracket || 'SDE-1 / MID-LEVEL'}
+              {persona.seniority_bracket || 'Mid-Level / Software Engineer'}
             </Text>
             <Text fontSize="xs" color="#4B5563" mt={0.5}>
-              Analyst @ Kapture CX ➔ SDE-1
+              {profile.title || 'Software Engineer'}
             </Text>
           </Box>
 
           <Box borderRight={{ lg: '2px solid rgba(37, 99, 235, 0.08)' }} pr={{ lg: 4 }}>
             <Text fontSize="xs" color="#374151" mb={1}>
-              TARGET BOSS BATTLE
+              Target Role & Growth
             </Text>
             <Text fontSize="xs" color="#2563EB" isTruncated>
               {persona.target_growth_step || '₹9 LPA+ SWE / BACKEND'}
@@ -339,7 +336,7 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
 
           <Box>
             <Text fontSize="xs" color="#374151" mb={1}>
-              1-CLICK WORLD RECON
+              Quick Job Search
             </Text>
             <Button
               size="xs"
@@ -348,7 +345,7 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
               w="full"
               onClick={() => onNavigateDiscovery && onNavigateDiscovery(persona.suggested_queries?.[0])}
             >
-              HUNT TARGET ROLES
+              Find Target Roles
             </Button>
           </Box>
         </SimpleGrid>
@@ -356,7 +353,7 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
         {persona.persona_summary && (
           <Box mt={3} pt={3} borderTop="2px dashed rgba(37, 99, 235, 0.08)">
             <Text fontSize="xs" color="gray.700">
-              ⚡ <b style={{ color: '#374151' }}>COGNITIVE RADAR:</b> {persona.persona_summary}
+              <b style={{ color: '#374151' }}>Profile Summary:</b> {persona.persona_summary}
             </Text>
           </Box>
         )}
@@ -376,7 +373,7 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
                 <HStack spacing={2.5}>
                   <FiFileText color="#374151" />
                   <Text fontSize="xs" color="#111827">
-                    📜 QUICK RESUME SCROLL / LINKEDIN TEXT IMPORTER
+                    Quick Resume / LinkedIn Text Importer
                   </Text>
                   <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
                     INSTANT PARSE
@@ -408,7 +405,7 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
               onClick={handleParseResume}
               isLoading={parsing}
             >
-              PARSE SCROLL & AUTO-FILL
+              Parse & Auto-Fill Profile
             </Button>
           </AccordionPanel>
         </AccordionItem>
@@ -420,23 +417,23 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
           <Tab
             fontSize="xs"
             color="#4B5563"
-            _selected={{ color: '#111827', bg: '#2563EB', borderColor: '#374151', boxShadow: '2px 2px 0px #2563EB' }}
+            _selected={{ color: '#FFFFFF', bg: '#2563EB', borderColor: '#2563EB' }}
           >
-            👤 01. IDENTITY & Company GOALS
+            01. Identity & Goals
           </Tab>
           <Tab
             fontSize="xs"
             color="#4B5563"
-            _selected={{ color: '#111827', bg: '#2563EB', borderColor: '#374151', boxShadow: '2px 2px 0px #2563EB' }}
+            _selected={{ color: '#FFFFFF', bg: '#2563EB', borderColor: '#2563EB' }}
           >
-            ⚡ 02. ABILITIES & SKILLS MATRIX
+            02. Skills Matrix
           </Tab>
           <Tab
             fontSize="xs"
             color="#4B5563"
-            _selected={{ color: '#111827', bg: '#2563EB', borderColor: '#374151', boxShadow: '2px 2px 0px #2563EB' }}
+            _selected={{ color: '#FFFFFF', bg: '#2563EB', borderColor: '#2563EB' }}
           >
-            💼 03. Job CHRONICLES & EXP
+            03. Work Experience
           </Tab>
         </TabList>
 
@@ -481,7 +478,7 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
 
                   <SimpleGrid columns={2} spacing={3}>
                     <FormControl>
-                      <FormLabel fontSize="xs" color="gray.700" mb={1}>EMAIL TRANSMISSION</FormLabel>
+                      <FormLabel fontSize="xs" color="gray.700" mb={1}>EMAIL ADDRESS</FormLabel>
                       <Input
                         size="sm"
                         value={profile.email || ''}
@@ -719,7 +716,7 @@ export default function ProfileTab({ onProfileUpdated, onNavigateDiscovery }) {
                 leftIcon={<FiPlus />}
                 onClick={handleAddExperience}
               >
-                + ADD EXP CHRONICLE
+                + Add Experience
               </Button>
             </Box>
 

@@ -295,7 +295,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
 
   return (
     <Box maxW="1500px" mx="auto" py={2}>
-      {/* Retro Arcade Marquee Header */}
+      {/* Header */}
       <Box
         className="arcade-card"
         mb={6}
@@ -308,7 +308,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
           <Box>
             <HStack spacing={2.5}>
               <Text fontSize="md" color="#111827">
-                📜 CRAFTING STUDIO // INVENTORY & Studio FORGE
+                LaTeX Resume Studio
               </Text>
               <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2} py={0.5}>
                 [1-PAGE ATS]
@@ -336,7 +336,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
               isLoading={generating}
               onClick={handleGenerateCv}
             >
-              CRAFT LATEX CV
+              Generate LaTeX CV
             </Button>
           </HStack>
         </Flex>
@@ -354,7 +354,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
           >
             <Flex justify="space-between" align="center" mb={2}>
               <Text fontSize="xs" color="#374151">
-                🎯 Job TAILORING TARGET
+                Job Tailoring Target
               </Text>
               {matchScore && (
                 <Badge bg="#10B981" color="#111827" fontSize="xs" px={2} py={0.5}>
@@ -366,14 +366,14 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
             {/* Direct JD URL Retailoring Engine */}
             <FormControl mb={3}>
               <FormLabel fontSize="xs" color="#374151" mb={1}>
-                ⚡ RETAILOR FROM JD URL (MCP / LIVE URL)
+                Tailor from Job URL
               </FormLabel>
               <Input
                 size="sm"
                 value={jdUrl}
                 onChange={(e) => setJdUrl(e.target.value)}
                 placeholder="Paste Job URL (LinkedIn, Indeed, Lever, Greenhouse, Workday, Company)..."
-                bg="rgba(9, 12, 23, 0.9)"
+                bg="white"
                 border="2px solid rgba(37, 99, 235, 0.08)"
                 _focus={{ borderColor: '#2563EB', boxShadow: '2px 2px 0px #374151' }}
                 color="#111827"
@@ -432,7 +432,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                   size="sm"
                   value={selectedJobId}
                   onChange={(e) => setSelectedJobId(e.target.value)}
-                  bg="rgba(9, 12, 23, 0.9)"
+                  bg="white"
                   border="1px solid" borderColor="gray.200"
                   color="#111827"
                 >
@@ -466,7 +466,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                     size="sm"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    bg="rgba(9, 12, 23, 0.9)"
+                    bg="white"
                     border="1px solid" borderColor="gray.200"
                     color="#111827"
                   />
@@ -477,7 +477,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                     size="sm"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    bg="rgba(9, 12, 23, 0.9)"
+                    bg="white"
                     border="1px solid" borderColor="gray.200"
                     color="#111827"
                   />
@@ -486,12 +486,12 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
 
               <HStack spacing={3}>
                 <FormControl isRequired>
-                  <FormLabel fontSize="xs" color="gray.700" mb={1}>EMAIL TRANSMISSION</FormLabel>
+                  <FormLabel fontSize="xs" color="gray.700" mb={1}>EMAIL ADDRESS</FormLabel>
                   <Input
                     size="sm"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    bg="rgba(9, 12, 23, 0.9)"
+                    bg="white"
                     border="1px solid" borderColor="gray.200"
                     color="#111827"
                   />
@@ -502,7 +502,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                     size="sm"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    bg="rgba(9, 12, 23, 0.9)"
+                    bg="white"
                     border="1px solid" borderColor="gray.200"
                     color="#111827"
                   />
@@ -516,7 +516,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                     size="sm"
                     value={linkedin}
                     onChange={(e) => setLinkedin(e.target.value)}
-                    bg="rgba(9, 12, 23, 0.9)"
+                    bg="white"
                     border="1px solid" borderColor="gray.200"
                     color="#111827"
                   />
@@ -527,7 +527,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                     size="sm"
                     value={github}
                     onChange={(e) => setGithub(e.target.value)}
-                    bg="rgba(9, 12, 23, 0.9)"
+                    bg="white"
                     border="1px solid" borderColor="gray.200"
                     color="#111827"
                   />
@@ -540,7 +540,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                   size="sm"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  bg="rgba(9, 12, 23, 0.9)"
+                  bg="white"
                   border="1px solid" borderColor="gray.200"
                   color="#111827"
                 />
@@ -553,7 +553,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                   rows={3}
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
-                  bg="rgba(9, 12, 23, 0.9)"
+                  bg="white"
                   border="1px solid" borderColor="gray.200"
                   color="#111827"
                 />
@@ -566,7 +566,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                   rows={4}
                   value={skillsRaw}
                   onChange={(e) => setSkillsRaw(e.target.value)}
-                  bg="rgba(9, 12, 23, 0.9)"
+                  bg="white"
                   border="1px solid" borderColor="gray.200"
                   color="#111827"
                 />
@@ -588,7 +588,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
             <Box>
               <HStack spacing={2}>
                 <Text fontSize="xs" color="#374151">
-                  ⚡ CYBER CONSOLE // LATEX SOURCE ({lastTexFilename})
+                  LaTeX Source ({lastTexFilename})
                 </Text>
               </HStack>
             </Box>
@@ -615,7 +615,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                 leftIcon={<FiDownload />}
                 isDisabled={!latexCode}
               >
-                .TEX 💾
+                .TEX
               </Button>
               <Button
                 size="xs"
@@ -627,7 +627,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
                 title="Compile LaTeX source code directly to PDF"
                 isDisabled={!latexCode}
               >
-                COMPILE PDF ⚡
+                Compile PDF
               </Button>
               {lastPdfFilename && (
                 <>
@@ -672,7 +672,7 @@ export default function LatexStudioTab({ jobs = [], profile = {}, refreshProfile
           </Flex>
 
           <Textarea
-            value={latexCode || '% Click "Craft LaTeX CV" to compile your customized resume code.'}
+            value={latexCode || '% Click "Generate LaTeX CV" to compile your customized resume code.'}
             onChange={(e) => setLatexCode(e.target.value)}
             className="font-mono"
             fontSize="xs"

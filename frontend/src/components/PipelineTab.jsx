@@ -349,7 +349,7 @@ export default function PipelineTab({
                 <option value="location_asc">📍 Sort: Location (A → Z)</option>
                 <option value="location_desc">📍 Sort: Location (Z → A)</option>
                 <option value="country_asc">🌐 Sort: Country (A → Z)</option>
-                <option value="match_desc">⚡ Sort: Match XP (High → Low)</option>
+                <option value="match_desc">Sort: Match % (High → Low)</option>
                 <option value="growth_desc">📈 Sort: Growth (High → Low)</option>
                 <option value="company_asc">🏢 Sort: Company (A → Z)</option>
                 <option value="title_asc">💼 Sort: Role Title (A → Z)</option>
@@ -547,7 +547,7 @@ export default function PipelineTab({
                             />
                           </Td>
 
-                          {/* 8-bit Match % & Growth Badge */}
+                          {/* Match % & Growth Badge */}
                           <Td>
                             <VStack align="start" spacing={1} minW="110px">
                               <Badge
@@ -560,7 +560,7 @@ export default function PipelineTab({
                               >
                                 {score}% Match
                               </Badge>
-                              {/* Stepped Retro Progress Bar */}
+                              {/* Match Progress Bar */}
                               <Box w="full" bg="gray.50" border="1px solid rgba(37, 99, 235, 0.08)" h="6px" overflow="hidden">
                                 <Box
                                   h="full"
@@ -576,7 +576,6 @@ export default function PipelineTab({
                                   border="1px solid"
                                   borderColor={j.growth_level.includes('Stretch') ? '#2563EB' : '#2563EB'}
                                   fontSize="xs"
-                                  fontFamily="arcade"
                                   px={1}
                                 >
                                   {j.growth_level}
@@ -837,11 +836,11 @@ export default function PipelineTab({
                 minH="350px"
               >
                 <Flex justify="space-between" align="center" mb={3} pb={2} borderBottom="2px solid rgba(37, 99, 235, 0.08)">
-                  <Heading size="xs" color={kanbanTextMain} fontFamily="arcade" fontSize="xs" letterSpacing="0.04em">
-                    {colName === 'Wishlist' ? 'Job BOARD' :
-                     colName === 'Applied' ? 'STAGE 1: APPLIED' :
-                     colName === 'Interviewing' ? 'BOSS BATTLE' :
-                     colName === 'Offer' ? 'VICTORY 🏆' : 'GAME OVER'}
+                  <Heading size="xs" color={kanbanTextMain} fontSize="xs" letterSpacing="0.04em">
+                    {colName === 'Wishlist' ? 'Saved Jobs' :
+                     colName === 'Applied' ? 'Applied' :
+                     colName === 'Interviewing' ? 'Interviewing' :
+                     colName === 'Offer' ? 'Offer' : 'Rejected'}
                   </Heading>
                   <Badge bg="rgba(37, 99, 235, 0.08)" color="#374151" border="1px solid #374151" fontFamily="pixel" fontSize="xs" px={1.5}>
                     {colJobs.length}
@@ -887,7 +886,7 @@ export default function PipelineTab({
                                 {score}% Match
                               </Badge>
                             </Flex>
-                            <Text fontSize="xs" color="#374151" fontFamily="arcade" fontWeight="700">{j.company}</Text>
+                            <Text fontSize="xs" color="#374151" fontWeight="700">{j.company}</Text>
                             <HStack spacing={1} mt={1}>
                               <Text fontSize="xs">{countryFlag}</Text>
                               <Text fontSize="xs" color={kanbanTextSub} isTruncated maxW="180px">
@@ -895,7 +894,7 @@ export default function PipelineTab({
                               </Text>
                             </HStack>
 
-                            {/* Stepped XP Meter */}
+                            {/* Match Meter */}
                             <Box w="full" bg="rgba(37, 99, 235, 0.08)" border="1px solid rgba(37, 99, 235, 0.08)" h="5px" mt={2} overflow="hidden">
                               <Box
                                 h="full"
@@ -905,7 +904,7 @@ export default function PipelineTab({
                             </Box>
 
                             <Flex justify="space-between" align="center" mt={3} pt={2} borderTop="1px solid rgba(37, 99, 235, 0.08)">
-                              <Text fontSize="xs" color={kanbanTextSub} fontFamily="arcade">INSPECT 🔍</Text>
+                              <Text fontSize="xs" color={kanbanTextSub}>Inspect</Text>
                               {j.job_url && (
                                 <Button
                                   as="a"
@@ -914,10 +913,9 @@ export default function PipelineTab({
                                   size="xs"
                                   variant="solid"
                                   fontSize="xs"
-                                  fontFamily="arcade"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  APPLY ↗
+                                  Apply ↗
                                 </Button>
                               )}
                             </Flex>

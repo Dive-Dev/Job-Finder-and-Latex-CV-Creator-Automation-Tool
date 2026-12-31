@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react'
+import React, { useState } from 'react'
 import {
   Box,
   Flex,
@@ -232,7 +232,7 @@ export default function AiInspectorTab({ jobs = [] }) {
             <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2} py={1}>
               CODER SKILL: READY
             </Badge>
-            <Badge bg="#374151" color="#090C17" fontSize="xs" px={2} py={1}>
+            <Badge bg="gray.100" color="#111827" border="1px solid" borderColor="gray.200" fontSize="xs" px={2} py={1}>
               JOB SKILL: READY
             </Badge>
           </HStack>
@@ -245,7 +245,7 @@ export default function AiInspectorTab({ jobs = [] }) {
           <Tab
             fontSize="xs"
             color="#4B5563"
-            _selected={{ color: '#111827', bg: '#2563EB', borderColor: '#374151', boxShadow: '2px 2px 0px #2563EB' }}
+            _selected={{ color: '#FFFFFF', bg: '#2563EB', borderColor: '#2563EB' }}
           >
             <HStack spacing={2}>
               <FiCode />
@@ -255,7 +255,7 @@ export default function AiInspectorTab({ jobs = [] }) {
           <Tab
             fontSize="xs"
             color="#4B5563"
-            _selected={{ color: '#111827', bg: '#2563EB', borderColor: '#374151', boxShadow: '2px 2px 0px #2563EB' }}
+            _selected={{ color: '#FFFFFF', bg: '#2563EB', borderColor: '#2563EB' }}
           >
             <HStack spacing={2}>
               <FiBriefcase />
@@ -265,7 +265,7 @@ export default function AiInspectorTab({ jobs = [] }) {
           <Tab
             fontSize="xs"
             color="#4B5563"
-            _selected={{ color: '#111827', bg: '#2563EB', borderColor: '#374151', boxShadow: '2px 2px 0px #2563EB' }}
+            _selected={{ color: '#FFFFFF', bg: '#2563EB', borderColor: '#2563EB' }}
           >
             <HStack spacing={2}>
               <FiZap />
@@ -288,7 +288,7 @@ export default function AiInspectorTab({ jobs = [] }) {
               >
                 <Flex align="center" justify="space-between" mb={4}>
                   <Text fontSize="xs" color="#374151">
-                    ⚡ CODER SKILL WORKSPACE
+                    Coder Skill Workspace
                   </Text>
                   <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
                     ALGORITHMIC & SYSTEMS
@@ -306,11 +306,11 @@ export default function AiInspectorTab({ jobs = [] }) {
                       border="1px solid" borderColor="gray.200"
                       color="#111827"
                     >
-                      <option value="solve_challenge">💡 Solve Coding Challenge / LeetCode Problem</option>
-                      <option value="review_code">🔍 Senior Code Review (Security & Perf)</option>
-                      <option value="fix_latex">🛠️ Fix LaTeX CV Syntax & Unescaped Errors</option>
-                      <option value="assess_stack">📊 Audit Tech Stack Alignment against Profile</option>
-                      <option value="tech_questions">🎯 Generate Technical Interview Questions</option>
+                      <option value="solve_challenge">Solve Coding Challenge / LeetCode Problem</option>
+                      <option value="review_code">Senior Code Review (Security & Perf)</option>
+                      <option value="fix_latex">Fix LaTeX CV Syntax & Unescaped Errors</option>
+                      <option value="assess_stack">Audit Tech Stack Alignment against Profile</option>
+                      <option value="tech_questions">Generate Technical Interview Questions</option>
                     </Select>
                   </FormControl>
 
@@ -407,7 +407,7 @@ export default function AiInspectorTab({ jobs = [] }) {
                     isLoading={coderLoading}
                     onClick={handleRunCoderSkill}
                   >
-                    EXECUTE CODER SKILL 🚀
+                    Run Coder Skill
                   </Button>
                 </VStack>
               </Box>
@@ -422,7 +422,7 @@ export default function AiInspectorTab({ jobs = [] }) {
               >
                 <Flex align="center" justify="space-between" mb={3}>
                   <Text fontSize="xs" color="#374151">
-                    💻 CODER SKILL OUTPUT
+                    Coder Skill Output
                   </Text>
                   {coderResult && <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">SUCCESS</Badge>}
                 </Flex>
@@ -447,7 +447,7 @@ export default function AiInspectorTab({ jobs = [] }) {
                         </HStack>
                         <Box>
                           <Text fontSize="xs" color="#374151" mb={1}>OPTIMAL CODE:</Text>
-                          <Box as="pre" p={3} bg="#05070a" border="1px solid #2563EB" className="font-mono" fontSize="xs" color="#2563EB" overflowX="auto">
+                          <Box as="pre" p={3} bg="white" border="1px solid" borderColor="gray.200" className="font-mono" fontSize="xs" color="#111827" overflowX="auto">
                             {coderResult.solution_code}
                           </Box>
                         </Box>
@@ -458,13 +458,13 @@ export default function AiInspectorTab({ jobs = [] }) {
                       <VStack align="stretch" spacing={3}>
                         <Flex justify="space-between">
                           <Text fontSize="xs" color="#374151">QUALITY SCORE:</Text>
-                          <Badge bg="#2563EB" color="#FFFFFF">{coderResult.quality_score}/100 XP</Badge>
+                          <Badge bg="#2563EB" color="#FFFFFF">{coderResult.quality_score}/100</Badge>
                         </Flex>
-                        <Text fontSize="xs" color="gray.200"><b>Summary:</b> {coderResult.summary}</Text>
+                        <Text fontSize="xs" color="#111827"><b>Summary:</b> {coderResult.summary}</Text>
                         {coderResult.suggested_refactor && (
                           <Box>
                             <Text fontSize="xs" color="#374151" mb={1}>SUGGESTED REFACTORING:</Text>
-                            <Box as="pre" p={3} bg="#05070a" border="1px solid #2563EB" className="font-mono" fontSize="xs" color="#2563EB" overflowX="auto">
+                            <Box as="pre" p={3} bg="white" border="1px solid" borderColor="gray.200" className="font-mono" fontSize="xs" color="#111827" overflowX="auto">
                               {coderResult.suggested_refactor}
                             </Box>
                           </Box>
@@ -475,7 +475,7 @@ export default function AiInspectorTab({ jobs = [] }) {
                     {coderAction === 'fix_latex' && (
                       <VStack align="stretch" spacing={3}>
                         <Text fontSize="xs" color="#374151">REPAIRED LATEX SYNTAX:</Text>
-                        <Box as="pre" p={3} bg="#05070a" border="1px solid #2563EB" className="font-mono" fontSize="xs" color="#2563EB" overflowX="auto">
+                        <Box as="pre" p={3} bg="white" border="1px solid" borderColor="gray.200" className="font-mono" fontSize="xs" color="#111827" overflowX="auto">
                           {coderResult.fixed_latex || coderResult.clean_latex}
                         </Box>
                       </VStack>
@@ -521,9 +521,9 @@ export default function AiInspectorTab({ jobs = [] }) {
                       border="1px solid" borderColor="gray.200"
                       color="#111827"
                     >
-                      <option value="star_bullets">🌟 Google XYZ STAR Bullet Point Tailoring</option>
-                      <option value="recruiter_pitch">💌 Craft High-Converting Recruiter Outreach Pitch</option>
-                      <option value="deep_jd">📑 Deep JD Analysis & Hidden Keywords Breakdown</option>
+                      <option value="star_bullets">Google XYZ STAR Bullet Point Tailoring</option>
+                      <option value="recruiter_pitch">Write Recruiter Outreach Pitch</option>
+                      <option value="deep_jd">Deep JD Analysis & Keywords Breakdown</option>
                     </Select>
                   </FormControl>
 
@@ -581,7 +581,7 @@ export default function AiInspectorTab({ jobs = [] }) {
                     isLoading={jobSkillLoading}
                     onClick={handleRunJobSkill}
                   >
-                    EXECUTE JOB SKILL 🌟
+                    Run Job Skill
                   </Button>
                 </VStack>
               </Box>
@@ -596,7 +596,7 @@ export default function AiInspectorTab({ jobs = [] }) {
               >
                 <Flex align="center" justify="space-between" mb={3}>
                   <Text fontSize="xs" color="#374151">
-                    📊 JOB SKILL OUTPUT
+                    Job Skill Output
                   </Text>
                   {jobSkillResult && <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">ENGINEERED</Badge>}
                 </Flex>
@@ -629,8 +629,8 @@ export default function AiInspectorTab({ jobs = [] }) {
                           <Text fontSize="xs" color="#111827" fontWeight="600">{jobSkillResult.subject}</Text>
                         </Box>
                         <Box>
-                          <Text fontSize="xs" color="#374151">COLD TRANSMISSION BODY:</Text>
-                          <Text fontSize="xs" color="gray.200" whiteSpace="pre-wrap">{jobSkillResult.body}</Text>
+                          <Text fontSize="xs" color="#374151">Outreach Message:</Text>
+                          <Text fontSize="xs" color="#111827" whiteSpace="pre-wrap">{jobSkillResult.body}</Text>
                         </Box>
                       </VStack>
                     )}

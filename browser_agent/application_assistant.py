@@ -4,6 +4,35 @@ from browser_agent.form_inspector import map_fields_to_verified_kb
 from sheets.local_db import get_job_by_id, get_user_profile
 
 
+def _move_visible_pointer(page, locator):
+    """Smoothly moves Playwright's mouse to an element and renders a visible pointer indicator."""
+    try:
+        locator.scroll_into_view_if_needed()
+        box = locator.bounding_box()
+        if not box:
+            return
+        tx = box["x"] + box["width"] * 0.5
+        ty = box["y"] + box["height"] * 0.5
+        page.evaluate(
+            """([x, y]) => {
+                let ptr = document.getElementById('jobpulse-pointer');
+                if (!ptr) {
+                    ptr = document.createElement('div');
+                    ptr.id = 'jobpulse-pointer';
+                    ptr.style.cssText = 'position:fixed;width:16px;height:16px;border-radius:50%;background:#2563EB;border:2px solid #FFFFFF;box-shadow:0 2px 8px rgba(37,99,235,0.6);pointer-events:none;z-index:999999;transition:left 0.18s ease,top 0.18s ease;transform:translate(-50%,-50%);';
+                    document.body.appendChild(ptr);
+                }
+                ptr.style.left = x + 'px';
+                ptr.style.top = y + 'px';
+            }""",
+            [tx, ty],
+        )
+        page.mouse.move(tx, ty, steps=10)
+        locator.evaluate("node => { node.style.outline = '2px solid #2563EB'; }")
+    except Exception:
+        pass
+
+
 def fill_approved_form_on_page(page, job_id):
     """
     Fills verified answers and uploads the approved resume PDF on an open Playwright page.
@@ -33,6 +62,8 @@ def fill_approved_form_on_page(page, job_id):
         label = (el.get_attribute("aria-label") or el.get_attribute("placeholder") or el.get_attribute("name") or "").strip()
         for k, val in answers.items():
             if val and (k.lower() in label.lower() or label.lower() in k.lower()):
+                _move_visible_pointer(page, el)
+                _move_visible_pointer(page, el)
                 el.fill(str(val))
                 filled.append(label or k)
                 break

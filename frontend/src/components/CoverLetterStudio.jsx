@@ -195,7 +195,7 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
         }
 
         toast({
-          title: 'TRANSMISSION SCROLL CRAFTED!',
+          title: 'Cover Letter Generated',
           description: `Ready in LaTeX format (${r.tex_filename}).`,
           status: 'success',
           duration: 3500,
@@ -246,7 +246,7 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
           <Box>
             <HStack spacing={2.5}>
               <Text fontSize="md" color="#111827">
-                ✉️ TRANSMISSION CRAFTER // 4-PARAGRAPH COVER LETTER FORGE
+                Cover Letter Studio
               </Text>
               <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2} py={0.5}>
                 STAR FORMULA
@@ -266,7 +266,7 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
               loadingText="Tailoring with Qwen..."
               onClick={handleGenerateCoverLetter}
             >
-              CRAFT TRANSMISSION 🚀
+              Generate Cover Letter
             </Button>
           </HStack>
         </Flex>
@@ -285,14 +285,14 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
             boxShadow="xs"
           >
             <Text fontSize="xs" color="#374151" mb={3}>
-              🎯 TARGET Job TARGET
+              Target Job
             </Text>
             
             <VStack spacing={3} align="stretch">
               {/* Direct JD URL Fetcher */}
               <FormControl>
                 <FormLabel fontSize="xs" color="#374151" mb={1}>
-                  ⚡ LOAD DIRECT FROM JD URL (MCP / LIVE VACANCY)
+                  Load from Job URL
                 </FormLabel>
                 <Input
                   size="sm"
@@ -507,9 +507,9 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
             <Tabs variant="enclosed">
               <Flex justify="space-between" align="center" px={4} pt={3} borderBottom="2px solid #2563EB" wrap="wrap" gap={2}>
                 <TabList borderBottom="none">
-                  <Tab fontSize="xs" _selected={{ color: '#111827', bg: '#2563EB' }}>📄 PREVIEW</Tab>
-                  <Tab fontSize="xs" _selected={{ color: '#111827', bg: '#2563EB' }}>⚡ LATEX (.TEX)</Tab>
-                  <Tab fontSize="xs" _selected={{ color: '#111827', bg: '#2563EB' }}>📋 PLAIN TEXT</Tab>
+                  <Tab fontSize="xs" _selected={{ color: '#FFFFFF', bg: '#2563EB' }}>Preview</Tab>
+                  <Tab fontSize="xs" _selected={{ color: '#FFFFFF', bg: '#2563EB' }}>LaTeX (.tex)</Tab>
+                  <Tab fontSize="xs" _selected={{ color: '#FFFFFF', bg: '#2563EB' }}>Plain Text</Tab>
                 </TabList>
 
                 <HStack spacing={2} pb={2} wrap="wrap">
@@ -530,7 +530,7 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
                     leftIcon={<FiDownload />}
                     isDisabled={!latexCode}
                   >
-                    .TEX 💾
+                    .TEX
                   </Button>
                   <Button
                     size="xs"
@@ -542,7 +542,7 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
                     title="Compile cover letter directly to PDF"
                     isDisabled={!latexCode}
                   >
-                    COMPILE PDF ⚡
+                    Compile PDF
                   </Button>
                   {lastPdfFilename && (
                     <>
@@ -630,7 +630,7 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
                       <Text>
                         {opening || (
                           <Text as="span" color="#4B5563" fontStyle="italic">
-                            [Opening hook will appear here. Click 'Craft Transmission' above to generate with Qwen local model.]
+                            [Opening hook will appear here. Click 'Generate Cover Letter' above to generate.]
                           </Text>
                         )}
                       </Text>
@@ -669,7 +669,7 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
                 {/* LaTeX Source Tab */}
                 <TabPanel p={4}>
                   <Textarea
-                    value={latexCode || '% Click "Craft Transmission" above to compile ATS LaTeX code.'}
+                    value={latexCode || '% Click "Generate Cover Letter" above to compile ATS LaTeX code.'}
                     onChange={(e) => setLatexCode(e.target.value)}
                     className="font-mono"
                     fontSize="xs"
@@ -683,12 +683,12 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
                 {/* Plain Text Tab */}
                 <TabPanel p={4}>
                   <Textarea
-                    value={plainText || 'Plain text transmission will appear here.'}
+                    value={plainText || 'Plain text cover letter will appear here.'}
                     onChange={(e) => setPlainText(e.target.value)}
                     fontSize="xs"
                     minH="580px"
                     bg="gray.50"
-                    color="gray.200"
+                    color="#111827"
                     border="1px solid" borderColor="gray.200"
                   />
                 </TabPanel>

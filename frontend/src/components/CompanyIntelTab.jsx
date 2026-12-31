@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   Box,
   Flex,
@@ -145,9 +145,9 @@ export default function CompanyIntelTab({ onNavigateToCoverLetter, onFindHrForCo
           <Box>
             <HStack spacing={2.5} mb={1}>
               <Text fontSize="md" color="#111827">
-                Company INTEL & RECON DOSSIER // HUMAN CRAWLER BOT
+                Company Research & Insights
               </Text>
-              <Badge bg="#374151" color="#090C17" fontSize="xs" px={2} py={0.5}>
+              <Badge bg="gray.100" color="#111827" border="1px solid" borderColor="gray.200" fontSize="xs" px={2} py={0.5}>
                 BOT v2.5
               </Badge>
             </HStack>
@@ -222,7 +222,7 @@ export default function CompanyIntelTab({ onNavigateToCoverLetter, onFindHrForCo
                 onClick={() => handleCrawl(companyName)}
                 w="full"
               >
-                START HUMAN RECON
+                Research Company
               </Button>
 
               {/* Popular Presets */}
@@ -258,7 +258,7 @@ export default function CompanyIntelTab({ onNavigateToCoverLetter, onFindHrForCo
           <Box
             className="arcade-card"
             p={4}
-            bg="rgba(9, 12, 23, 0.98)"
+            bg="white"
             border="1px solid" borderColor="gray.200"
             boxShadow="xs"
           >
@@ -270,15 +270,15 @@ export default function CompanyIntelTab({ onNavigateToCoverLetter, onFindHrForCo
               {crawling && <Badge className="blink" bg="#2563EB" color="#FFFFFF" fontSize="xs">ACTIVE</Badge>}
             </Flex>
             <Box
-              bg="#05070a"
+              bg="gray.50"
               p={3}
-              border="1px solid rgba(37, 99, 235, 0.08)"
+              border="1px solid" borderColor="gray.200"
               minH="200px"
               maxH="300px"
               overflowY="auto"
               className="font-mono"
               fontSize="xs"
-              color="#2563EB"
+              color="#111827"
             >
               {crawlLogs.length === 0 ? (
                 <Text color="gray.600">Crawler idle. Launch an investigation to see live human navigation telemetry...</Text>
@@ -344,12 +344,11 @@ export default function CompanyIntelTab({ onNavigateToCoverLetter, onFindHrForCo
               p={8}
               textAlign="center"
             >
-              <Box fontSize="4xl">🏢</Box>
               <Text fontSize="sm" color="#374151">
-                NO Company RECON INITIATED
+                No Company Researched Yet
               </Text>
               <Text color="#4B5563" fontSize="xs" maxW="450px">
-                Enter a target company name and click "Start Human Recon". The crawler will scan their official portals, about pages, product lines, and client showcases to synthesize an executive intelligence report.
+                Enter a target company name and click "Research Company". The crawler will scan their official portals, about pages, product lines, and client showcases to synthesize an executive intelligence report.
               </Text>
               <Button
                 className="arcade-btn-orange"

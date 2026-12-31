@@ -69,7 +69,7 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
     progress_pct: 0,
     phase_num: 1,
     current_phase: 'Phase 1/6',
-    current_step: 'Ready for Job mission',
+    current_step: 'Ready to start',
     logs: [],
     deliverables: [],
     hr_leads: [],
@@ -103,15 +103,15 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
             if (res.state === 'completed') {
               if (refreshJobs) refreshJobs()
               toast({
-                title: 'Autonomous Mission Complete',
+                title: 'Job Search Complete',
                 description: `Discovered ${res.stats?.high_match_count || 0} high-match jobs.`,
                 status: 'success',
                 duration: 5000,
               })
             } else if (res.state === 'failed') {
               toast({
-                title: 'Mission Error',
-                description: res.error || 'Mission encountered an error',
+                title: 'Agent Error',
+                description: res.error || 'Agent encountered an error',
                 status: 'error',
                 duration: 5000,
               })
@@ -214,7 +214,7 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
       }
       const res = await api.startAgent(payload)
       if (res.success) {
-        setAgentStatus(prev => ({ ...prev, state: 'running', progress_pct: 5, current_step: 'Initializing Mission...' }))
+        setAgentStatus(prev => ({ ...prev, state: 'running', progress_pct: 5, current_step: 'Initializing Agent...' }))
         toast({ title: 'AUTONOMOUS Agent LAUNCHED!', description: 'Running multi-phase pipeline in background.', status: 'success', duration: 3500 })
       } else {
         toast({ title: 'Launch Failed', description: res.error, status: 'error' })
@@ -321,7 +321,7 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
                 px={2}
                 py={0.5}
               >
-                {isRunning ? '⚡ ACTIVE RUN' : agentStatus.state === 'completed' ? '🏆 COMPLETE' : '🟢 READY'}
+                {isRunning ? 'Running' : agentStatus.state === 'completed' ? 'Complete' : 'Ready'}
               </Badge>
             </HStack>
             <Text fontSize="xs" color="gray.600" mt={1}>
@@ -464,11 +464,11 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
             <HStack spacing={3} pt={2}>
               {!isRunning ? (
                 <Button className="arcade-btn-orange" size="md" flex={1} leftIcon={<FiPlay />} onClick={handleLaunchMission}>
-                  LAUNCH AUTONOMOUS Agent 🚀
+                  Launch Autonomous Agent
                 </Button>
               ) : (
                 <Button bg="#d9534f" color="#111827" border="2px solid #111827" size="md" flex={1} leftIcon={<FiSquare />} onClick={handleStopMission}>
-                  ABORT MISSION
+                  Stop Agent
                 </Button>
               )}
             </HStack>
@@ -687,7 +687,7 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
                 </Flex>
               ))
             ) : (
-              <Text color="#4B5563">[SYS] Agent ready on Config. Click Launch to commence mission.</Text>
+              <Text color="#4B5563">Agent ready. Click Launch to start job search.</Text>
             )}
             <div ref={terminalBottomRef} />
           </VStack>
@@ -707,7 +707,7 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
             <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={3}>
               <Box>
                 <Text fontSize="xs" color="#374151">
-                  🏆 Agent MISSION DELIVERABLES ({displayedDeliverables.length} / {agentStatus.deliverables.length} ITEMS)
+                  Matched Jobs & Tailored Resumes ({displayedDeliverables.length} / {agentStatus.deliverables.length} items)
                 </Text>
                 <Text fontSize="xs" color="#4B5563">
                   Resumes tailored with STAR formula bullet points ready for application.
@@ -763,24 +763,24 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
                   color="#111827"
                   title="Sort Deliverables"
                 >
-                  <option value="location_asc">📍 LOC (A → Z)</option>
-                  <option value="location_desc">📍 LOC (Z → A)</option>
-                  <option value="country_asc">🌐 COUNTRY (A → Z)</option>
-                  <option value="match_desc">⚡ Match % (HIGH)</option>
-                  <option value="company_asc">🏢 Company (A → Z)</option>
-                  <option value="title_asc">💼 ROLE (A → Z)</option>
-                  <option value="date_desc">🕒 NEWEST</option>
+                  <option value="location_asc">Location (A → Z)</option>
+                  <option value="location_desc">Location (Z → A)</option>
+                  <option value="country_asc">Country (A → Z)</option>
+                  <option value="match_desc">Match % (High → Low)</option>
+                  <option value="company_asc">Company (A → Z)</option>
+                  <option value="title_asc">Role (A → Z)</option>
+                  <option value="date_desc">Newest</option>
                 </Select>
 
                 <Button size="sm" className="arcade-btn-orange" onClick={() => onNavigateTab('pipeline')}>
-                  PIPELINE SPREADSHEET 📋
+                  Pipeline Tracker
                 </Button>
               </HStack>
             </Flex>
 
             <Box overflowX="auto" border="1px solid" borderColor="gray.200" borderRadius="sm">
               <Table variant="simple" size="sm">
-                <Thead bg="rgba(9, 12, 23, 0.95)">
+                <Thead bg="gray.50">
                   <Tr>
                     <Th
                       color="#374151"
@@ -826,13 +826,13 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
                       title="Click to sort by Location"
                     >
                       <HStack spacing={1}>
-                        <Text>REALM</Text>
+                        <Text>LOCATION</Text>
                         <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={1}>
                           {sortBy === 'location_asc' ? 'LOC ▲' : sortBy === 'location_desc' ? 'LOC ▼' : sortBy === 'country_asc' ? 'CTRY ▲' : '↕'}
                         </Badge>
                       </HStack>
                     </Th>
-                    <Th color="#374151" borderColor="rgba(37, 99, 235, 0.08)">LATEX SCROLL</Th>
+                    <Th color="#374151" borderColor="rgba(37, 99, 235, 0.08)">LATEX RESUME</Th>
                     <Th color="#374151" textAlign="right" borderColor="rgba(37, 99, 235, 0.08)">ACTIONS</Th>
                   </Tr>
                 </Thead>

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react'
+import React, { useState } from 'react'
 import {
   Box,
   Flex,
@@ -116,8 +116,8 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
         })
 
         toast({
-          title: `Job RECON COMPLETE: ${res.count} Jobs ITEMS FOUND`,
-          description: `+${res.new_count} new Jobs loaded into jobs.db. 🛡️ ${res.duplicates_skipped} duplicates shielded.`,
+          title: `Job Search Complete: ${res.count} Jobs Found`,
+          description: `+${res.new_count} new jobs added. ${res.duplicates_skipped} duplicates skipped.`,
           status: 'success',
           duration: 4000,
           isClosable: true,
@@ -278,7 +278,7 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
           <Flex align="center" justify="space-between" mb={2} wrap="wrap" gap={2}>
             <HStack spacing={2}>
               <Text fontSize="xs" color="#374151" textTransform="uppercase">
-                ⚡ METHOD 1: FREE MCP LIVE ATS Jobs SCOUT
+                Method 1: Live ATS Job Search
               </Text>
               <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
                 PRIMARY
@@ -304,7 +304,7 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
                     value={mcpRole}
                     onChange={(e) => setMcpRole(e.target.value)}
                     placeholder="e.g. Software Engineer, Backend, Python"
-                    bg="rgba(9, 12, 23, 0.9)"
+                    bg="white"
                     border="1px solid" borderColor="gray.200"
                     _focus={{ borderColor: '#2563EB', boxShadow: '2px 2px 0px #374151' }}
                     color="#111827"
@@ -320,7 +320,7 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
                     value={mcpCompany}
                     onChange={(e) => setMcpCompany(e.target.value)}
                     placeholder="e.g. Amazon, PhonePe, Razorpay, or blank"
-                    bg="rgba(9, 12, 23, 0.9)"
+                    bg="white"
                     border="1px solid" borderColor="gray.200"
                     _focus={{ borderColor: '#2563EB', boxShadow: '2px 2px 0px #374151' }}
                     color="#111827"
@@ -380,17 +380,13 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
                 <Button
                   type="submit"
                   size="sm"
-                  className="arcade-btn"
-                  bg="#2563EB !important"
-                  color="#111827 !important"
-                  border="2px solid #374151 !important"
-                  boxShadow="xs"
+                  className="arcade-btn-orange"
                   minW={{ base: 'full', md: '150px' }}
                   h="36px"
                   isLoading={loadingMcp}
                   leftIcon={<FiZap />}
                 >
-                  START RECON
+                  Search Jobs
                 </Button>
               </Flex>
 
@@ -497,7 +493,7 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
           mb={5}
           className="arcade-card"
           p={3.5}
-          bg="rgba(9, 12, 23, 0.95)"
+          bg="white"
           border="1px solid" borderColor="gray.200"
           boxShadow="xs"
         >
@@ -516,7 +512,7 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
             </HStack>
             <HStack>
               <Text fontSize="xs" color="#4B5563">DUPLICATES SHIELDED:</Text>
-              <Badge bg="#374151" color="#090C17" fontSize="xs" px={2} py={0.5}>
+              <Badge bg="gray.100" color="#111827" border="1px solid" borderColor="gray.200" fontSize="xs" px={2} py={0.5}>
                 🛡️ {lastMetrics.duplicatesSkipped} BLOCKED
               </Badge>
             </HStack>
@@ -603,13 +599,13 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
                   color="#111827"
                   title="Sort Opportunities"
                 >
-                  <option value="location_asc">📍 LOC (A → Z)</option>
-                  <option value="location_desc">📍 LOC (Z → A)</option>
-                  <option value="country_asc">🌐 COUNTRY (A → Z)</option>
-                  <option value="match_desc">⚡ Match % (HIGH)</option>
-                  <option value="company_asc">🏢 COMPANY (A → Z)</option>
-                  <option value="title_asc">💼 ROLE (A → Z)</option>
-                  <option value="date_desc">🕒 NEWEST</option>
+                  <option value="location_asc">Location (A → Z)</option>
+                  <option value="location_desc">Location (Z → A)</option>
+                  <option value="country_asc">Country (A → Z)</option>
+                  <option value="match_desc">Match % (High → Low)</option>
+                  <option value="company_asc">Company (A → Z)</option>
+                  <option value="title_asc">Role (A → Z)</option>
+                  <option value="date_desc">Newest</option>
                 </Select>
 
                 <Button
@@ -625,7 +621,7 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
 
                 {selectedIds.size > 0 && (
                   <HStack spacing={2}>
-                    <Badge bg="#374151" color="#090C17" px={2} py={1}>
+                    <Badge bg="gray.100" color="#111827" border="1px solid" borderColor="gray.200" px={2} py={1}>
                       {selectedIds.size} SELECTED
                     </Badge>
                     <Button
@@ -646,7 +642,7 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
 
             <Box overflowX="auto" border="1px solid" borderColor="gray.200" borderRadius="sm">
               <Table variant="simple" size="sm">
-                <Thead bg="rgba(9, 12, 23, 0.95)">
+                <Thead bg="gray.50">
                   <Tr>
                     <Th width="45px" textAlign="center" borderColor="rgba(37, 99, 235, 0.08)">
                       <Checkbox
@@ -729,7 +725,7 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
                         </Td>
                         <Td borderColor="rgba(37, 99, 235, 0.08)">
                           {isDup ? (
-                            <Badge bg="#374151" color="#090C17" fontSize="xs" px={1.5} py={0.5}>
+                            <Badge bg="gray.100" color="#111827" border="1px solid" borderColor="gray.200" fontSize="xs" px={1.5} py={0.5}>
                               🛡️ DUP BLOCKED
                             </Badge>
                           ) : (

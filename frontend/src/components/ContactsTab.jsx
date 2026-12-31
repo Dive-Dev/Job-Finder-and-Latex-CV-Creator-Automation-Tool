@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   Box,
   Flex,
@@ -97,7 +97,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
         })
 
         toast({
-          title: `ALLY RECON COMPLETE!`,
+          title: 'Contacts Found',
           description: `Discovered ${res.contacts?.length || 0} contacts for ${cName}.`,
           status: 'success',
           duration: 3500,
@@ -129,7 +129,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
 
       if (res.success) {
         toast({
-          title: 'ALLY SAVED TO Company BOOK!',
+          title: 'Contact Saved',
           description: `${contact.name} added to your tracker.`,
           status: 'success',
           duration: 2500,
@@ -149,7 +149,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
     try {
       await api.deleteContact(id)
       toast({
-        title: 'Ally Removed',
+        title: 'Contact Removed',
         status: 'info',
         duration: 2000,
       })
@@ -183,14 +183,14 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
           <Box>
             <HStack spacing={2.5} mb={1}>
               <Text fontSize="md" color="#111827">
-                Company CONTACTS & ALLIES // RECON & OUTREACH
+                Recruiter & Hiring Contacts
               </Text>
-              <Badge bg="#374151" color="#090C17" fontSize="xs" px={2} py={0.5}>
-                HUNTER INTEL
+              <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={2} py={0.5}>
+                OUTREACH
               </Badge>
             </HStack>
             <Text fontSize="xs" color="gray.700">
-              Discover verified technical recruiters, hiring managers, and senior engineering allies with corporate email patterns and direct SMTP transmission.
+              Discover verified technical recruiters, hiring managers, and engineering contacts with corporate email patterns and direct SMTP outreach.
             </Text>
           </Box>
         </Flex>
@@ -226,7 +226,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
               </FormControl>
 
               <FormControl>
-                <FormLabel fontSize="xs" color="gray.700">FUNCTION / REALM</FormLabel>
+                <FormLabel fontSize="xs" color="gray.700">FUNCTION / TEAM</FormLabel>
                 <Select
                   size="sm"
                   value={department}
@@ -236,7 +236,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
                   color="#111827"
                 >
                   <option value="all">All Functions & Teams</option>
-                  <option value="recruiting">Talent Scouts & Recruiters</option>
+                  <option value="recruiting">Recruiters & Talent Acquisition</option>
                   <option value="engineering">Engineering Managers & Peers</option>
                   <option value="leadership">Company Leaders (CTO, VP, Director)</option>
                 </Select>
@@ -260,11 +260,11 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
                 size="md"
                 leftIcon={searching ? <Spinner size="xs" /> : <FiSearch />}
                 isLoading={searching}
-                loadingText="Scouting Allies..."
+                loadingText="Searching Contacts..."
                 onClick={() => handleSearch(company)}
                 w="full"
               >
-                SCOUT ALLIES & EMAILS
+                Find Contacts & Emails
               </Button>
             </VStack>
           </Box>
@@ -274,7 +274,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
             <Box
               className="arcade-card"
               p={4}
-              bg="rgba(9, 12, 23, 0.95)"
+              bg="white"
               border="1px solid" borderColor="gray.200"
               boxShadow="xs"
             >
@@ -316,7 +316,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
               boxShadow="xs"
             >
               <Text fontSize="xs" color="#374151" mb={3}>
-                SAVED Company ALLIES ({savedContacts.length})
+                Saved Contacts ({savedContacts.length})
               </Text>
               <VStack spacing={2} align="stretch" maxH="220px" overflowY="auto">
                 {savedContacts.map((sc) => (
@@ -372,12 +372,11 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
               p={8}
               textAlign="center"
             >
-              <Box fontSize="4xl">👥</Box>
               <Text fontSize="sm" color="#374151">
-                PEOPLE RECON Config READY
+                Ready to Search Contacts
               </Text>
               <Text color="#4B5563" fontSize="xs" maxW="450px">
-                Search for technical talent scouts, engineering managers, and referral allies for high-impact application routing.
+                Search for recruiters, engineering managers, and referral contacts for your target companies.
               </Text>
               <Button
                 className="arcade-btn-orange"
@@ -385,7 +384,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
                 mt={2}
                 onClick={() => handleSearch('Amazon')}
               >
-                SCOUT ALLIES AT AMAZON
+                Search Contacts at Amazon
               </Button>
             </Flex>
           )}
@@ -404,10 +403,10 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
             >
               <Spinner size="xl" color="#374151" thickness="3px" speed="0.8s" />
               <Text fontSize="xs" color="#374151">
-                SCRAPING Company PROFILES & ALLY INTEL...
+                Searching Company Profiles & Contacts...
               </Text>
               <Text color="#4B5563" fontSize="xs">
-                Extracting LinkedIn titles, predicting corporate emails, and verifying deliverability ciphers for {company}.
+                Extracting titles, predicting corporate emails, and verifying deliverability for {company}.
               </Text>
             </Flex>
           )}
@@ -423,7 +422,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
               <Flex justify="space-between" align={{ base: 'flex-start', sm: 'center' }} direction={{ base: 'column', sm: 'row' }} gap={2} mb={4}>
                 <HStack spacing={2}>
                   <Text fontSize="xs" color="#374151">
-                    ENRICHED Company ALLIES
+                    Found Contacts
                   </Text>
                   <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">{contacts.length} FOUND</Badge>
                 </HStack>
@@ -434,7 +433,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
 
               <Box overflowX="auto" border="1px solid" borderColor="gray.200" borderRadius="sm">
                 <Table variant="simple" size="sm">
-                  <Thead bg="rgba(9, 12, 23, 0.95)">
+                  <Thead bg="gray.50">
                     <Tr>
                       <Th color="#374151" fontSize="xs" borderColor="rgba(37, 99, 235, 0.08)">PROFESSIONAL</Th>
                       <Th color="#374151" fontSize="xs" borderColor="rgba(37, 99, 235, 0.08)">ROLE & DEPT</Th>
@@ -480,7 +479,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
                                 c.badge === 'Recruiter' ? '#2563EB' :
                                 c.badge === 'Hiring Manager' ? '#374151' : '#2563EB'
                               }
-                              color={c.badge === 'Hiring Manager' ? '#090C17' : '#111827'}
+                              color="#FFFFFF"
                             >
                               {c.badge || c.department}
                             </Badge>

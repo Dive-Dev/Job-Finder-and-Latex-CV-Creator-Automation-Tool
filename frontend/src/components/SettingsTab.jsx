@@ -287,7 +287,7 @@ export default function SettingsTab() {
             loadingText="Auto-Training Agent..."
             onClick={handleTriggerTraining}
           >
-            RUN AUTO-TRAINING CYCLE NOW ⚡
+            Run Auto-Training Cycle Now
           </Button>
         </Box>
 
