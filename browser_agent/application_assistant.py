@@ -342,6 +342,7 @@ def fill_approved_form_on_page(page, job_id):
         f for f in page.frames
         if f != page.main_frame and not any(skip in (f.url or "").lower() for skip in ("recaptcha", "gstatic", "doubleclick", "googletagmanager", "about:blank"))
     ]
+    file_inputs = []
     for ctx in contexts:
         try:
             inputs = ctx.locator("input, textarea, select")
@@ -357,12 +358,11 @@ def fill_approved_form_on_page(page, job_id):
                 el_id = (el.get_attribute("id") or "").lower()
                 if "recaptcha" in el_id:
                     continue
-                if t == "file" and resume_path:
-                    el.set_input_files(resume_path)
-                    _move_visible_pointer(page, el)
-                    filled.append("resume_pdf")
+                if t == "file":
+                    if resume_path:
+                        file_inputs.append(el)
                     continue
-                if t in ("hidden", "submit", "button", "checkbox", "radio", "file"):
+                if t in ("hidden", "submit", "button", "checkbox", "radio"):
                     continue
                 if not el.is_visible() or not el.is_enabled():
                     continue
@@ -385,6 +385,15 @@ def fill_approved_form_on_page(page, job_id):
                     unanswered.append(label.split("\n")[0][:60])
             except Exception:
                 continue
+
+    # Upload resume PDF after text/dropdown fields so React file-chip re-renders never shift DOM indices
+    for fel in file_inputs:
+        try:
+            fel.set_input_files(resume_path)
+            _move_visible_pointer(page, fel)
+            filled.append("resume_pdf")
+        except Exception:
+            continue
 
     result = {
         "success": True,
