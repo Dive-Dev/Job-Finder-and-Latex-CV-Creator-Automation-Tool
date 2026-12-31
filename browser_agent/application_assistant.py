@@ -140,7 +140,7 @@ def _generate_truthful_question_answer(question_text, kb, job):
         f"STRICT RULE: Only state facts from the verified summary, role, and skills above. Do not invent metrics."
     )
     try:
-        res = query_llm(prompt, timeout=6)
+        res = query_llm(prompt, timeout=2)
         if res.get("success") and res.get("text") and len(res["text"].strip()) > 20:
             return res["text"].strip()
     except Exception:
@@ -250,7 +250,7 @@ def _move_visible_pointer(page, locator):
             }""",
             [tx, ty],
         )
-        page.mouse.move(tx, ty, steps=10)
+        page.mouse.move(tx, ty, steps=4)
         locator.evaluate("node => { node.style.outline = '2px solid #2563EB'; }")
     except Exception:
         pass
@@ -292,6 +292,12 @@ def _fill_combobox(ctx, page, el, val):
             if val_low in txt.lower():
                 opts.nth(i).click()
                 return True
+        if val_low == "yes":
+            for i in range(cnt):
+                txt_low = (opts.nth(i).inner_text() or "").strip().lower()
+                if "either" in txt_low or "both" in txt_low or "any" in txt_low:
+                    opts.nth(i).click()
+                    return True
         if cnt > 0:
             opts.first.click()
             return True
@@ -332,7 +338,10 @@ def fill_approved_form_on_page(page, job_id):
     filled = []
     unanswered = []
 
-    contexts = [page] + [f for f in page.frames if f != page.main_frame]
+    contexts = [page] + [
+        f for f in page.frames
+        if f != page.main_frame and not any(skip in (f.url or "").lower() for skip in ("recaptcha", "gstatic", "doubleclick", "googletagmanager", "about:blank"))
+    ]
     for ctx in contexts:
         try:
             inputs = ctx.locator("input, textarea, select")

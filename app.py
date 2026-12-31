@@ -1607,7 +1607,10 @@ def api_browser_agent_fill(job_id):
         return res
 
     fut = _get_browser_executor().submit(_fill)
-    result = fut.result(timeout=45)
+    try:
+        result = fut.result(timeout=120)
+    except Exception as exc:
+        return jsonify({"success": False, "error": f"Browser auto-fill timed out or failed: {exc}"}), 504
     return jsonify(result), (200 if result.get("success") else 400)
 
 if __name__ == '__main__':
