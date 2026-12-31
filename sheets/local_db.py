@@ -1014,69 +1014,83 @@ def analyze_candidate_persona(profile):
     now_year = datetime.now().year
     
     for exp in experiences:
+        role_lower = (exp.get("role") or "").lower()
+        if any(skip in role_lower for skip in ("intern", "trainee", "director")):
+            continue
         dates_str = exp.get("dates", "")
         # Match year ranges like 2021 - Present, 2018 - 2022
         match = re.search(r'(\d{4})\s*[-–—]\s*(Present|\d{4})', dates_str, re.IGNORECASE)
         if match:
             start_yr = int(match.group(1))
             end_yr = now_year if match.group(2).lower() == 'present' else int(match.group(2))
-            diff = max(1, end_yr - start_yr)
+            diff = max(0, end_yr - start_yr)
             total_years += diff
-            
-    if total_years == 0:
-        total_years = 5  # Realistic default if dates unparsed
-        
+
+    exp_range = (profile.get("experience_years_range") or "").lower()
+    is_junior_profile = ("0-2" in exp_range or "0–2" in exp_range or "junior" in title.lower() or "associate" in title.lower())
+
+    if is_junior_profile:
+        total_years = min(total_years, 1)
+    elif total_years == 0:
+        total_years = 1
+
     # Seniority Bracket
-    if total_years >= 10 or any(k in title.lower() for k in ['staff', 'principal', 'director', 'architect']):
+    if not is_junior_profile and (total_years >= 10 or any(k in title.lower() for k in ['staff', 'principal', 'director', 'architect'])):
         seniority = 'Staff / Principal / Architect'
         next_step = 'Engineering Director / VP of Engineering / Distinguished Architect'
-    elif total_years >= 5 or 'senior' in title.lower() or 'lead' in title.lower():
+    elif not is_junior_profile and (total_years >= 5 or 'senior' in title.lower() or 'lead' in title.lower()):
         seniority = 'Senior Engineer'
         next_step = 'Staff Engineer / Tech Lead / Systems Architect'
-    elif total_years >= 2:
+    elif not is_junior_profile and total_years >= 2:
         seniority = 'Mid-Level Engineer'
         next_step = 'Senior Software Engineer'
     else:
-        seniority = 'Associate / Junior Engineer'
-        next_step = 'Software Engineer II'
+        seniority = 'Junior / Entry-Level Engineer (0-2 yrs)'
+        next_step = 'SDE 1 / Associate Software Engineer'
 
-    # Extract core languages and frameworks
+    # Extract core languages and frameworks across any skill category names
     skills_dict = profile.get("skills", {})
-    languages = skills_dict.get("Languages", []) if isinstance(skills_dict, dict) else []
-    frameworks = skills_dict.get("Frameworks & Libraries", []) if isinstance(skills_dict, dict) else []
-    cloud = skills_dict.get("Cloud & DevOps", []) if isinstance(skills_dict, dict) else []
-    databases = skills_dict.get("Databases & Tools", []) if isinstance(skills_dict, dict) else []
+    top_stack = []
+    if isinstance(skills_dict, dict):
+        for key in ("Backend & APIs", "Frontend", "Languages", "Frameworks & Libraries", "Cloud & DevOps", "Databases", "AI & Blockchain"):
+            vals = skills_dict.get(key, [])
+            if isinstance(vals, list):
+                for v in vals:
+                    if v and v not in top_stack:
+                        top_stack.append(v)
+    elif isinstance(skills_dict, list):
+        top_stack = list(skills_dict)
 
-    top_stack = list(languages[:4]) + list(frameworks[:3])
-    
     # Target Roles
     target_roles = profile.get("target_roles") or [
-        title,
-        f"Senior {title.replace('Senior', '').strip()}" if 'senior' not in title.lower() else f"Staff {title.replace('Senior', '').strip()}",
-        "Distributed Systems Engineer",
-        "Lead Full-Stack Architect"
+        "Junior Full-Stack Developer",
+        "SDE 1",
+        "Associate Software Engineer",
+        "Junior Backend Developer",
+        "Associate AI Engineer",
     ]
     if isinstance(target_roles, str):
         target_roles = [r.strip() for r in target_roles.split(',') if r.strip()]
 
     # Suggested queries for Discovery tab
     suggested_queries = [
-        f"{top_stack[0] if top_stack else 'Python'} {target_roles[0] if target_roles else title}",
-        f"{target_roles[1] if len(target_roles) > 1 else 'Senior Software Engineer'} Remote",
-        f"Lead {languages[0] if languages else 'Full Stack'} Developer"
+        f"{target_roles[0] if target_roles else title}",
+        f"{target_roles[1] if len(target_roles) > 1 else 'SDE 1'}",
+        f"{target_roles[3] if len(target_roles) > 3 else 'Junior Backend Developer'}"
     ]
 
+    exp_label = "0-2 years of experience" if is_junior_profile else f"~{total_years}+ years of experience"
     return {
         "candidate_name": name,
         "current_title": title,
         "total_experience_years": total_years,
         "seniority_bracket": seniority,
         "target_growth_step": next_step,
-        "core_tech_stack": top_stack,
+        "core_tech_stack": top_stack[:8],
         "target_roles": target_roles,
         "suggested_queries": suggested_queries,
         "growth_readiness_score": 92,
-        "persona_summary": f"{name} is a {seniority} with ~{total_years}+ years of specialized impact across {', '.join(top_stack[:5])}. Poised for {next_step}."
+        "persona_summary": f"{name} is a {seniority} ({exp_label}) focused on {', '.join(top_stack[:6])}. Targeting {next_step}."
     }
 
 def get_user_profile(user_id='default'):

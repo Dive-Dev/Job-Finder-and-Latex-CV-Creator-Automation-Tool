@@ -151,6 +151,18 @@ def calculate_ats_match(profile, job_data):
         penalty = min(20, len(critical_missing) * 5)
         score = max(35, score - penalty)
 
+    # Core-stack exclusion & seniority filter (when configured in profile or title)
+    excluded_core = [s.strip().lower() for s in (profile.get("excluded_core_skills") or []) if s and s.strip()]
+    core_mismatch = []
+    for ex in excluded_core:
+        ex_pat = r'\b' + re.escape(ex) + r'\b'
+        if re.search(ex_pat, title) or any(ex == normalize_skill(js) for js in job_skills):
+            if not any(_skills_match(ps, ex) for ps in profile_skills):
+                core_mismatch.append(ex)
+
+    if core_mismatch:
+        score = max(35, score - min(25, len(core_mismatch) * 12))
+
     # ── Growth level & trajectory ──
     growth_score = score
     if is_leadership_job:
@@ -163,22 +175,27 @@ def calculate_ats_match(profile, job_data):
             growth_score = min(95, score + 12)
             growth_insights = "Premier promotion trajectory! Excellent step up from Senior into Staff/Lead engineering."
         else:
-            growth_level = "Stretch / High Ambition"
-            growth_score = min(90, score)
-            growth_insights = "Ambitious leap into leadership. Highlight systems design and technical ownership."
+            growth_level = "Experience Mismatch (Senior/Lead)"
+            growth_score = max(35, score - 15)
+            growth_insights = "Requires senior/leadership experience beyond 0-2 years target."
     elif is_senior_job:
         if user_is_senior:
             growth_level = "Target Fit"
             growth_score = min(98, score + 4)
             growth_insights = "Direct seniority match. High conversion likelihood for interview calls."
         else:
-            growth_level = "Stretch / Growth"
-            growth_score = min(94, score + 10)
-            growth_insights = "Clear growth opportunity to advance into a formal Senior title."
+            growth_level = "Experience Mismatch (Senior)"
+            growth_score = max(40, score - 12)
+            growth_insights = "Asks for senior/3+ years experience; prioritize 0-2 year junior/associate roles."
     elif is_entry_job:
-        growth_level = "Foundation"
-        growth_score = max(50, score - 10)
-        growth_insights = "Foundation role. May underutilize your full technical bandwidth."
+        if user_is_senior:
+            growth_level = "Foundation"
+            growth_score = max(50, score - 10)
+            growth_insights = "Foundation role. May underutilize your full technical bandwidth."
+        else:
+            growth_level = "Target Fit (0-2 yrs)"
+            growth_score = min(98, score + 6)
+            growth_insights = "Strong 0-2 year junior/associate match aligned with your core stack."
     else:
         if user_is_senior:
             growth_level = "Lateral / Safe Bet"
@@ -190,6 +207,10 @@ def calculate_ats_match(profile, job_data):
             growth_insights = "Strong core fit for current career phase."
 
     recommendations = []
+    if core_mismatch:
+        recommendations.append(
+            f"Core stack warning: Role emphasizes {', '.join(s.upper() if len(s) <= 3 else s.title() for s in core_mismatch)} which is outside your core focus."
+        )
     if critical_missing:
         recommendations.append(
             f"🔴 Critical gap: Add projects/experience for: {', '.join(s.title() for s in critical_missing[:4])}."

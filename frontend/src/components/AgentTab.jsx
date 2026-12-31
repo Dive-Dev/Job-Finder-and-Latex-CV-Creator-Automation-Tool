@@ -42,7 +42,7 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
   const terminalBottomRef = useRef(null)
 
   // Mission Config
-  const [targetRoles, setTargetRoles] = useState('Software Engineer, Backend Developer, SDE-1, Python Developer')
+  const [targetRoles, setTargetRoles] = useState('Junior Full-Stack Developer, SDE 1, Associate Software Engineer, Junior Backend Developer, Associate AI Engineer, GenAI Developer, Solutions Analyst, Junior Data Analyst')
   const [targetCompanies, setTargetCompanies] = useState('Amazon, Walmart Global Tech, Visa, PhonePe, Razorpay, Swiggy')
   const [targetLocation, setTargetLocation] = useState('Bengaluru, Karnataka, India')
   const [minThreshold, setMinThreshold] = useState('75')
