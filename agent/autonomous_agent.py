@@ -17,7 +17,7 @@ from scraper.linkedin_scraper import scrape_linkedin_jobs
 from scraper.google_scraper import search_jobs_google
 from scraper.mcp_scraper import mcp_search_jobs
 from scraper.recruiter_finder import search_company_contacts
-from ai.cv_tailor import calculate_ats_match, tailor_bullet_points
+from ai.cv_tailor import calculate_ats_match, tailor_bullet_points, is_job_eligible_for_profile
 from ai.referral_generator import generate_personalized_referral_outreach
 from latex.cv_generator import generate_latex_cv, OUTPUT_DIR
 
@@ -353,10 +353,18 @@ class AutonomousJobAgent:
             j_title = job.get("title", "Role")
             j_comp = job.get("company", "Company")
 
-            # 1. ATS compatibility score
+            # 1. ATS compatibility score & strict instruction eligibility gate
             match_data = calculate_ats_match(profile, job)
+            eligible, reason = is_job_eligible_for_profile(profile, job, match_data)
+            if not eligible:
+                self.log(f"• [SKIPPED] {j_title} @ {j_comp}: {reason}", level="info")
+                return None
+
             score = match_data.get("score", 70)
             job["match_score"] = score
+            job["growth_score"] = match_data.get("growth_score", score)
+            job["growth_level"] = match_data.get("growth_level", "")
+            job["growth_insights"] = match_data.get("growth_insights", "")
             job["matched_skills"] = match_data.get("matched_skills", [])
             job["missing_skills"] = match_data.get("missing_skills", [])
 

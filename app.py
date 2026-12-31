@@ -28,7 +28,7 @@ from ai.job_skill import (
     generate_interview_prep_pack, evaluate_growth_trajectory
 )
 from ai.jd_analyzer import analyze_jd
-from ai.cv_tailor import calculate_ats_match, tailor_bullet_points, generate_cold_outreach
+from ai.cv_tailor import calculate_ats_match, tailor_bullet_points, generate_cold_outreach, is_job_eligible_for_profile
 from ai.referral_generator import generate_personalized_referral_outreach
 from ai.local_llm import get_llm_config, save_llm_config, detect_local_models, query_llm
 from agent.autonomous_agent import get_global_agent
@@ -317,12 +317,25 @@ def api_scrape_mcp():
         profile = get_user_profile() or {}
         processed_jobs = []
         new_jobs = []
+        new_jobs = []
         duplicates_skipped = 0
+        ineligible_skipped = 0
 
         for job in raw_jobs:
             match = calculate_ats_match(profile, job)
             job['match_score'] = match['score']
+            job['growth_score'] = match.get('growth_score', match['score'])
+            job['growth_level'] = match.get('growth_level', '')
+            job['growth_insights'] = match.get('growth_insights', '')
 
+            eligible, reason = is_job_eligible_for_profile(profile, job, match)
+            if not eligible:
+                ineligible_skipped += 1
+                job['is_eligible'] = False
+                job['ineligible_reason'] = reason
+                continue
+
+            job['is_eligible'] = True
             already_present, existing = is_job_present(job)
             if already_present:
                 duplicates_skipped += 1
@@ -346,6 +359,7 @@ def api_scrape_mcp():
             "count": len(processed_jobs),
             "new_count": len(new_jobs),
             "duplicates_skipped": duplicates_skipped,
+            "ineligible_skipped": ineligible_skipped,
             "saved": auto_save,
             "engine": "JobPulse Free MCP ATS Engine"
         })
@@ -413,14 +427,24 @@ def api_scrape_linkedin():
             cookie=cookie
         )
         
-        # Calculate initial match scores & strictly filter duplicates
+        # Calculate initial match scores & strictly filter duplicates and ineligible roles
         profile = get_user_profile() or {}
         new_jobs = []
+        eligible_jobs = []
         duplicates_skipped = 0
+        ineligible_skipped = 0
 
         for job in jobs:
             match = calculate_ats_match(profile, job)
             job['match_score'] = match['score']
+            eligible, reason = is_job_eligible_for_profile(profile, job, match)
+            if not eligible:
+                ineligible_skipped += 1
+                job['is_eligible'] = False
+                job['ineligible_reason'] = reason
+                continue
+            job['is_eligible'] = True
+            eligible_jobs.append(job)
             already_present, _ = is_job_present(job)
             if already_present:
                 duplicates_skipped += 1
@@ -434,11 +458,12 @@ def api_scrape_linkedin():
 
         return jsonify({
             "success": True,
-            "jobs": jobs,
+            "jobs": eligible_jobs,
             "new_jobs": new_jobs,
-            "count": len(jobs),
+            "count": len(eligible_jobs),
             "new_count": len(new_jobs),
             "duplicates_skipped": duplicates_skipped,
+            "ineligible_skipped": ineligible_skipped,
             "saved": auto_save,
             "parsed_url": parsed_meta
         })
@@ -466,11 +491,21 @@ def api_scrape_google():
         results = search_jobs_google(role, location=location, preferences=preferences, max_results=max_results)
         profile = get_user_profile() or {}
         new_jobs = []
+        eligible_jobs = []
         duplicates_skipped = 0
+        ineligible_skipped = 0
 
         for job in results:
             match = calculate_ats_match(profile, job)
             job['match_score'] = match['score']
+            eligible, reason = is_job_eligible_for_profile(profile, job, match)
+            if not eligible:
+                ineligible_skipped += 1
+                job['is_eligible'] = False
+                job['ineligible_reason'] = reason
+                continue
+            job['is_eligible'] = True
+            eligible_jobs.append(job)
             already_present, _ = is_job_present(job)
             if already_present:
                 duplicates_skipped += 1
@@ -484,11 +519,12 @@ def api_scrape_google():
 
         return jsonify({
             "success": True,
-            "jobs": results,
+            "jobs": eligible_jobs,
             "new_jobs": new_jobs,
-            "count": len(results),
+            "count": len(eligible_jobs),
             "new_count": len(new_jobs),
             "duplicates_skipped": duplicates_skipped,
+            "ineligible_skipped": ineligible_skipped,
             "saved": auto_save
         })
     except Exception as e:
@@ -528,11 +564,21 @@ def api_scrape_company():
 
         profile = get_user_profile() or {}
         new_jobs = []
+        eligible_jobs = []
         duplicates_skipped = 0
+        ineligible_skipped = 0
 
         for job in jobs:
             match = calculate_ats_match(profile, job)
             job['match_score'] = match['score']
+            eligible, reason = is_job_eligible_for_profile(profile, job, match)
+            if not eligible:
+                ineligible_skipped += 1
+                job['is_eligible'] = False
+                job['ineligible_reason'] = reason
+                continue
+            job['is_eligible'] = True
+            eligible_jobs.append(job)
             already_present, _ = is_job_present(job)
             if already_present:
                 duplicates_skipped += 1
@@ -546,11 +592,12 @@ def api_scrape_company():
 
         return jsonify({
             "success": True,
-            "jobs": jobs,
+            "jobs": eligible_jobs,
             "new_jobs": new_jobs,
-            "count": len(jobs),
+            "count": len(eligible_jobs),
             "new_count": len(new_jobs),
             "duplicates_skipped": duplicates_skipped,
+            "ineligible_skipped": ineligible_skipped,
             "companies": result.get('companies', [company_input]),
             "company_info": result.get('company_info', {}),
             "saved": auto_save,

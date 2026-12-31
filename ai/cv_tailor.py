@@ -230,8 +230,51 @@ def calculate_ats_match(profile, job_data):
         "matched_skills": [m.title() for m in matched_skills],
         "missing_skills": [m.title() for m in missing_skills],
         "critical_missing": [m.title() for m in critical_missing],
+        "core_mismatch": core_mismatch,
         "recommendations": recommendations
     }
+
+
+def is_job_eligible_for_profile(profile, job_data, match_data=None):
+    """
+    Enforces candidate instructions (experience range and excluded core skills)
+    before saving any discovered job into the database.
+    Returns (eligible: bool, reason: str).
+    """
+    if not profile:
+        return True, "ok"
+
+    title = (job_data.get("title") or job_data.get("role") or "").lower()
+    desc = (job_data.get("description") or "").lower()
+    exp_range = (profile.get("experience_years_range") or "").lower()
+    profile_title = (profile.get("title") or "").lower()
+    user_is_senior = any(k in profile_title for k in ("senior", "staff", "principal", "lead", "director", "architect"))
+
+    # 1. Experience level gate for 0-2 years / junior candidates
+    if ("0-2" in exp_range or "0–2" in exp_range) and not user_is_senior:
+        senior_title_kw = (
+            "senior", "sr.", "sr ", "staff", "principal", "lead",
+            "director", "architect", "head of", "vp ", "manager",
+            "iii", "iv", "l5", "l6", "sde-2", "sde 2", "sde ii", "swe ii"
+        )
+        for kw in senior_title_kw:
+            if re.search(r'\b' + re.escape(kw.strip()) + r'\b', title):
+                return False, f"Title requires senior/mid-senior level ({kw.strip()})"
+
+        if re.search(r'\b([3-9]|1[0-5])\s*\+?\s*(years|yrs)\b', desc):
+            return False, "Description requires 3+ years of experience (target: 0-2 years)"
+
+    # 2. Excluded core skills gate (e.g. Java, Go, Terraform, Kubernetes at core)
+    excluded_core = [s.strip().lower() for s in (profile.get("excluded_core_skills") or []) if s and s.strip()]
+    if excluded_core:
+        for ex in excluded_core:
+            if re.search(r'\b' + re.escape(ex) + r'\b', title):
+                return False, f"Title requires excluded core skill: {ex}"
+
+        if match_data and match_data.get("core_mismatch"):
+            return False, f"Core stack mismatch: {', '.join(match_data['core_mismatch'])}"
+
+    return True, "ok"
 
 def tailor_bullet_points(profile, job_data):
     """
