@@ -163,6 +163,7 @@ export const api = {
   getBrowserAgentStatus: () => apiClient.get('/browser-agent/status').then(res => res.data),
   launchBrowserAgent: (url) => apiClient.post('/browser-agent/launch', { url }).then(res => res.data),
   fillBrowserForm: (jobId) => apiClient.post(`/browser-agent/fill/${encodeURIComponent(jobId)}`).then(res => res.data),
+  batchFillBrowserForms: (jobIds) => apiClient.post('/browser-agent/batch-fill', { job_ids: jobIds }).then(res => res.data),
   pauseBrowserAgent: () => apiClient.post('/browser-agent/pause').then(res => res.data),
   resumeBrowserAgent: () => apiClient.post('/browser-agent/resume').then(res => res.data),
   stopBrowserAgent: () => apiClient.post('/browser-agent/stop').then(res => res.data),

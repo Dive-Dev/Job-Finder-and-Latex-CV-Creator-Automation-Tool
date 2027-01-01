@@ -4,7 +4,8 @@ from ai.local_llm import query_llm
 from browser_agent.approval_manager import prepare_review_snapshot, verify_approval_before_submit, get_snapshot
 from browser_agent.form_inspector import map_fields_to_verified_kb
 from latex.cv_generator import OUTPUT_DIR
-from sheets.local_db import get_job_by_id, get_user_profile
+from latex.pdf_compiler import render_profile_to_pdf
+from sheets.local_db import get_job_by_id, get_user_profile, update_job_details
 
 SENSITIVE_OR_DECLARATION_TERMS = (
     "work authorization",
@@ -433,7 +434,20 @@ def prepare_application_for_review(job_id, form_fields=None, resume_path="", cov
 
     dest = destination_url or job.get("job_url") or job.get("career_page_url") or ""
     raw_res = resume_path or job.get("pdf_filename") or ""
-    res_path = _resolve_resume_path(raw_res) or raw_res
+    res_path = _resolve_resume_path(raw_res)
+    if not res_path:
+        safe_comp = "".join(c for c in (job.get("company") or "Resume") if c.isalnum())[:24] or "Resume"
+        safe_id = "".join(c for c in str(job_id) if c.isalnum() or c in ("-", "_"))[:24]
+        gen_name = f"Resume_{safe_comp}_{safe_id}.pdf"
+        pdf_res = render_profile_to_pdf(profile, gen_name)
+        if pdf_res.get("pdf_compiled") and pdf_res.get("pdf_path"):
+            res_path = pdf_res["pdf_path"]
+            try:
+                update_job_details(job_id, {"pdf_filename": pdf_res["pdf_filename"]})
+            except Exception:
+                pass
+        else:
+            res_path = raw_res
     snap = prepare_review_snapshot(
         job_id=job_id,
         destination_url=dest,

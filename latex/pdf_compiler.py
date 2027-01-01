@@ -111,6 +111,106 @@ def compile_latex_to_pdf(tex_code: str, output_pdf_filename: str) -> dict:
     }
 
 
+def render_profile_to_pdf(profile: dict, output_pdf_filename: str = "Divesh_S_Resume.pdf") -> dict:
+    """
+    Renders a clean, single-page ATS-friendly PDF from the verified candidate profile
+    using headless Chromium (Playwright) in an isolated subprocess so it works locally
+    even when pdflatex/tectonic is not installed.
+    """
+    import html as _html
+    import json
+    import sys
+
+    if not output_pdf_filename.endswith(".pdf"):
+        output_pdf_filename += ".pdf"
+    target_pdf_path = os.path.join(OUTPUT_DIR, os.path.basename(output_pdf_filename))
+
+    p = profile or {}
+    esc = lambda s: _html.escape(str(s or ""))
+    contact_parts = [p.get("location"), p.get("phone"), p.get("email"), p.get("linkedin"), p.get("github")]
+    contact_line = " | ".join(esc(x) for x in contact_parts if x)
+
+    skills_html = ""
+    raw_skills = p.get("skills") or {}
+    if isinstance(raw_skills, dict):
+        for cat, items in raw_skills.items():
+            if items:
+                vals = ", ".join(esc(i) for i in items) if isinstance(items, list) else esc(items)
+                skills_html += f"<div class='row'><b>{esc(cat)}:</b> {vals}</div>"
+
+    exp_html = ""
+    for e in (p.get("experience") or [])[:6]:
+        bullets = "".join(f"<li>{esc(b)}</li>" for b in (e.get("bullets") or [])[:3])
+        exp_html += (
+            f"<div class='item'><div class='item-head'><b>{esc(e.get('company'))} &mdash; {esc(e.get('role'))}</b>"
+            f"<span>{esc(e.get('dates'))}</span></div><ul>{bullets}</ul></div>"
+        )
+
+    proj_html = ""
+    for pr in (p.get("projects") or [])[:4]:
+        bullets = "".join(f"<li>{esc(b)}</li>" for b in (pr.get("bullets") or [])[:2])
+        proj_html += (
+            f"<div class='item'><div class='item-head'><b>{esc(pr.get('name'))}</b>"
+            f"<span>{esc(pr.get('tech'))}</span></div><ul>{bullets}</ul></div>"
+        )
+
+    edu_html = ""
+    for ed in (p.get("education") or []):
+        edu_html += f"<div class='item-head'><b>{esc(ed.get('degree'))}</b>, {esc(ed.get('institution'))}<span>{esc(ed.get('dates'))}</span></div>"
+
+    certs = ", ".join(esc(c) for c in (p.get("certifications") or []))
+    langs = ", ".join(esc(l) for l in (p.get("languages") or []))
+
+    doc_html = f"""<!doctype html><html><head><meta charset='utf-8'><style>
+    @page {{ size: A4; margin: 0.42in; }}
+    body {{ font-family: Arial, Helvetica, sans-serif; font-size: 9.2pt; line-height: 1.32; color: #111; margin: 0; }}
+    .hdr {{ text-align: center; margin-bottom: 6px; }}
+    .hdr h1 {{ font-size: 16pt; margin: 0 0 2px 0; }}
+    .hdr .sub {{ font-size: 8.5pt; color: #333; }}
+    h2 {{ font-size: 10pt; text-transform: uppercase; border-bottom: 1px solid #222; margin: 7px 0 3px 0; padding-bottom: 1px; }}
+    .row {{ margin-bottom: 2px; }}
+    .item {{ margin-bottom: 4px; }}
+    .item-head {{ display: flex; justify-content: space-between; font-size: 9.2pt; }}
+    ul {{ margin: 1px 0 2px 16px; padding: 0; }}
+    li {{ margin: 0; }}
+    </style></head><body>
+    <div class='hdr'><h1>{esc(p.get('name') or 'Candidate Resume')}</h1><div class='sub'>{contact_line}</div></div>
+    <h2>Professional Summary</h2><div>{esc(p.get('summary'))}</div>
+    <h2>Technical Skills</h2>{skills_html}
+    <h2>Experience</h2>{exp_html}
+    <h2>Projects</h2>{proj_html}
+    <h2>Education &amp; Certifications</h2>{edu_html}
+    {f"<div class='row'><b>Certifications:</b> {certs}</div>" if certs else ""}
+    {f"<div class='row'><b>Languages:</b> {langs}</div>" if langs else ""}
+    </body></html>"""
+
+    script = (
+        "import sys\n"
+        "from playwright.sync_api import sync_playwright\n"
+        "html = sys.stdin.read()\n"
+        "with sync_playwright() as pw:\n"
+        "    b = pw.chromium.launch(headless=True)\n"
+        "    pg = b.new_page()\n"
+        "    pg.set_content(html, wait_until='load')\n"
+        f"    pg.pdf(path={json.dumps(target_pdf_path)}, format='A4', print_background=True)\n"
+        "    b.close()\n"
+    )
+    try:
+        subprocess.run([sys.executable, "-c", script], input=doc_html, text=True, timeout=25, check=True)
+        if os.path.exists(target_pdf_path) and os.path.getsize(target_pdf_path) > 1000:
+            return {
+                "pdf_compiled": True,
+                "pdf_path": target_pdf_path,
+                "pdf_filename": os.path.basename(target_pdf_path),
+                "compiler_source": "playwright_ats",
+                "error": None,
+            }
+    except Exception as exc:
+        logger.warning(f"Playwright PDF fallback failed: {exc}")
+
+    return {"pdf_compiled": False, "pdf_path": None, "pdf_filename": None, "compiler_source": None, "error": "PDF generation failed."}
+
+
 def validate_pdf_ats(pdf_path):
     """
     Performs ATS quality checks on a compiled PDF:

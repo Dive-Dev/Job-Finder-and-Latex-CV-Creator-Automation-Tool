@@ -1613,6 +1613,58 @@ def api_browser_agent_fill(job_id):
         return jsonify({"success": False, "error": f"Browser auto-fill timed out or failed: {exc}"}), 504
     return jsonify(result), (200 if result.get("success") else 400)
 
+
+@app.route('/api/browser-agent/batch-fill', methods=['POST'])
+def api_browser_agent_batch_fill():
+    from browser_agent.approval_manager import verify_approval_before_submit, get_snapshot
+    from browser_agent.application_assistant import fill_approved_form_on_page
+    data = request.json or {}
+    job_ids = [str(j).strip() for j in (data.get('job_ids') or []) if str(j).strip()][:10]
+    if not job_ids:
+        return jsonify({"success": False, "error": "Select at least one approved job."}), 400
+
+    for jid in job_ids:
+        ok, msg = verify_approval_before_submit(jid)
+        if not ok:
+            return jsonify({"success": False, "error": f"Job {jid}: {msg}"}), 403
+
+    ctrl = _get_browser_controller()
+    mgr = _get_browser_manager()
+    if not mgr.is_playwright_available():
+        return jsonify({"success": False, "error": "Playwright is not installed."}), 400
+
+    def _batch():
+        results = []
+        for jid in job_ids:
+            snap = get_snapshot(jid) or {}
+            dest_url = snap.get("destination_url") or ""
+            page = mgr.new_page()
+            if dest_url:
+                try:
+                    page.goto(dest_url, wait_until="domcontentloaded", timeout=25000)
+                except Exception as exc:
+                    results.append({"job_id": jid, "success": False, "error": str(exc)})
+                    continue
+            res = fill_approved_form_on_page(page, jid)
+            results.append({
+                "job_id": jid,
+                "success": bool(res.get("success")),
+                "filled_count": len(res.get("filled_fields", [])),
+                "page_url": res.get("page_url", ""),
+                "error": res.get("error"),
+            })
+        with ctrl.lock:
+            ctrl.status["connected"] = True
+            ctrl.status["activity"] = f"Batch-filled {sum(1 for r in results if r.get('success'))}/{len(results)} jobs (awaiting your Submit clicks)"
+        return {"success": True, "results": results, "submitted": False}
+
+    fut = _get_browser_executor().submit(_batch)
+    try:
+        out = fut.result(timeout=180)
+    except Exception as exc:
+        return jsonify({"success": False, "error": f"Batch auto-fill timed out or failed: {exc}"}), 504
+    return jsonify(out), 200
+
 if __name__ == '__main__':
     port = int(os.getenv("PORT", 5000))
     use_dev = os.getenv("FLASK_ENV", "").lower() == "development" or os.getenv("FLASK_DEBUG", "0") == "1"

@@ -12,6 +12,7 @@ import {
   Select,
   Divider,
   Input,
+  Checkbox,
   useToast,
 } from '@chakra-ui/react'
 import { FiPause, FiPlay, FiSquare, FiCheckCircle, FiShield, FiExternalLink, FiRefreshCw } from 'react-icons/fi'
@@ -26,6 +27,40 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
   const [snapshot, setSnapshot] = useState(null)
   const [eligibility, setEligibility] = useState(null)
   const [loadingSnap, setLoadingSnap] = useState(false)
+  const [selectedBatchIds, setSelectedBatchIds] = useState([])
+  const [batchBusy, setBatchBusy] = useState(false)
+
+  const toggleBatchId = (id) => {
+    setSelectedBatchIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])
+  }
+
+  const handleBatchPrepareAndApproveFill = async (autoApproveAndFill) => {
+    if (selectedBatchIds.length === 0) return
+    setBatchBusy(true)
+    try {
+      const approvedIds = []
+      for (const jid of selectedBatchIds.slice(0, 10)) {
+        const prep = await api.prepareSnapshot(jid, {})
+        if (prep?.success && autoApproveAndFill && prep.snapshot?.snapshot_hash) {
+          const appRes = await api.approveSnapshot(jid, prep.snapshot.snapshot_hash)
+          if (appRes?.success) approvedIds.push(jid)
+        }
+      }
+      if (!autoApproveAndFill) {
+        toast({ title: 'Batch Snapshots Prepared', description: `Prepared ${selectedBatchIds.length} jobs for review.`, status: 'info', duration: 3000 })
+      } else if (approvedIds.length > 0) {
+        toast({ title: 'Approved Batch', description: `Opening ${approvedIds.length} tabs in Chromium and auto-filling...`, status: 'info', duration: 3500 })
+        const bRes = await api.batchFillBrowserForms(approvedIds)
+        const okCount = (bRes.results || []).filter((r) => r.success && r.filled_count > 0).length
+        toast({ title: 'Batch Auto-Fill Complete', description: `Opened ${approvedIds.length} tabs (${okCount} auto-filled). Review & click Submit in each tab.`, status: 'success', duration: 5000 })
+      }
+      loadData()
+    } catch (err) {
+      toast({ title: 'Batch Action Notice', description: err.response?.data?.error || err.message, status: 'warning', duration: 4500 })
+    } finally {
+      setBatchBusy(false)
+    }
+  }
 
   const loadData = async () => {
     try {
@@ -310,6 +345,65 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
               )}
             </Box>
           </SimpleGrid>
+        )}
+      </Box>
+
+      {/* Batch Application Queue */}
+      <Box bg="white" border="1px solid" borderColor="#E5E7EB" borderRadius="xl" p={5} mt={5}>
+        <Flex justify="space-between" align="center" mb={3} wrap="wrap" gap={2}>
+          <Box>
+            <Heading size="sm" color="#111827">Batch Approve &amp; Multi-Tab Auto-Fill Queue</Heading>
+            <Text fontSize="xs" color="#4B5563">
+              Select up to 10 jobs to prepare, explicitly approve, and open in separate Chromium tabs with forms auto-filled (you still review &amp; click Submit).
+            </Text>
+          </Box>
+          <HStack spacing={2} wrap="wrap">
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => setSelectedBatchIds(selectedBatchIds.length === Math.min(jobs.length, 10) ? [] : jobs.slice(0, 10).map((j) => j.id))}
+              isDisabled={jobs.length === 0}
+            >
+              {selectedBatchIds.length > 0 ? 'Clear Selection' : 'Select Top 10'}
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              isLoading={batchBusy}
+              isDisabled={selectedBatchIds.length === 0}
+              onClick={() => handleBatchPrepareAndApproveFill(false)}
+            >
+              Prepare Selected ({selectedBatchIds.length})
+            </Button>
+            <Button
+              size="xs"
+              bg="#2563EB"
+              color="white"
+              _hover={{ bg: '#1D4ED8' }}
+              isLoading={batchBusy}
+              isDisabled={selectedBatchIds.length === 0}
+              onClick={() => handleBatchPrepareAndApproveFill(true)}
+            >
+              Approve &amp; Auto-Fill Selected in Tabs
+            </Button>
+          </HStack>
+        </Flex>
+        {jobs.length === 0 ? (
+          <Text fontSize="xs" color="#4B5563">No jobs in pipeline yet. Discover jobs first to use the batch queue.</Text>
+        ) : (
+          <VStack align="stretch" spacing={2} maxH="240px" overflowY="auto">
+            {jobs.slice(0, 25).map((j) => (
+              <Flex key={j.id} justify="space-between" align="center" p={2.5} border="1px solid #E5E7EB" borderRadius="md">
+                <Checkbox isChecked={selectedBatchIds.includes(j.id)} onChange={() => toggleBatchId(j.id)}>
+                  <Text fontSize="xs" fontWeight="600" color="#111827">{j.company} — {j.title}</Text>
+                </Checkbox>
+                <HStack spacing={2}>
+                  <Badge>{j.match_score || 0}% Match</Badge>
+                  <Button size="xs" variant="ghost" onClick={() => setSelectedJobId(j.id)}>Inspect</Button>
+                </HStack>
+              </Flex>
+            ))}
+          </VStack>
         )}
       </Box>
     </Box>

@@ -32,7 +32,14 @@ class BrowserManager:
 
     def start(self):
         if self._context is not None:
-            return self._context
+            try:
+                _ = self._context.pages
+                # Probe context liveness so closed windows auto-recover
+                if self._context.browser is None or self._context.browser.is_connected():
+                    return self._context
+            except Exception:
+                pass
+            self.stop()
         try:
             from playwright.sync_api import sync_playwright
         except ImportError as exc:
@@ -56,14 +63,25 @@ class BrowserManager:
 
     def new_page(self):
         ctx = self.start()
-        return ctx.new_page()
+        try:
+            return ctx.new_page()
+        except Exception:
+            self.stop()
+            ctx = self.start()
+            return ctx.new_page()
 
     def stop(self):
         try:
             if self._context is not None:
-                self._context.close()
+                try:
+                    self._context.close()
+                except Exception:
+                    pass
         finally:
             self._context = None
             if self._playwright is not None:
-                self._playwright.stop()
+                try:
+                    self._playwright.stop()
+                except Exception:
+                    pass
                 self._playwright = None
