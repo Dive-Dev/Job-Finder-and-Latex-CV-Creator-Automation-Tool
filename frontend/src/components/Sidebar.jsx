@@ -20,17 +20,18 @@ import {
   useColorModeValue,
 } from '@chakra-ui/react'
 import {
-  FiCpu,
-  FiList,
+  FiBarChart2,
+  FiLayers,
   FiCompass,
+  FiSend,
   FiBriefcase,
-  FiGlobe,
+  FiSearch,
   FiFileText,
-  FiMail,
-  FiAward,
-  FiZap,
+  FiEdit3,
+  FiMessageSquare,
+  FiTarget,
   FiUsers,
-  FiSliders,
+  FiSettings,
   FiMenu,
   FiUser,
   FiChevronLeft,
@@ -40,42 +41,31 @@ import {
 
 export const navWorkspaces = [
   {
-    group: 'Overview',
+    group: 'Workspace',
     items: [
-      { id: 'dashboard', label: 'Progress Dashboard', icon: FiCpu, isNew: true },
+      { id: 'dashboard', label: 'Progress Dashboard', icon: FiBarChart2 },
+      { id: 'agent', label: 'Job Discovery', icon: FiCompass },
+      { id: 'browser', label: 'Auto Apply Pilot', icon: FiSend },
+      { id: 'pipeline', label: 'Pipeline Tracker', icon: FiLayers },
     ]
   },
   {
-    group: 'Automation',
+    group: 'Prep & Research',
     items: [
-      { id: 'agent', label: 'Autonomous Agent', icon: FiCpu, isSpecial: true, tag: 'AI' },
-      { id: 'browser', label: 'Browser Agent', icon: FiGlobe, isNew: true },
-      { id: 'pipeline', label: 'Pipeline Tracker', icon: FiList },
-    ]
-  },
-  {
-    group: 'Discovery',
-    items: [
-      { id: 'discovery', label: 'Job Discovery', icon: FiCompass },
+      { id: 'latex', label: 'LaTeX CV Studio', icon: FiFileText },
+      { id: 'coverletter', label: 'Cover Letters', icon: FiEdit3 },
+      { id: 'prep', label: 'Interview Prep', icon: FiMessageSquare },
+      { id: 'ai', label: 'JD Analyzer', icon: FiTarget },
       { id: 'companies', label: 'Company Portals', icon: FiBriefcase },
-      { id: 'intel', label: 'Company Research', icon: FiGlobe, isNew: true },
+      { id: 'intel', label: 'Company Research', icon: FiSearch },
     ]
   },
   {
-    group: 'Documents & Prep',
+    group: 'Account',
     items: [
-      { id: 'latex', label: 'LaTeX CV Studio', icon: FiFileText, tag: 'ATS' },
-      { id: 'coverletter', label: 'Cover Letters', icon: FiMail },
-      { id: 'prep', label: 'Interview Prep', icon: FiAward, isNew: true },
-      { id: 'ai', label: 'JD Analyzer', icon: FiZap },
-    ]
-  },
-  {
-    group: 'Account & Outreach',
-    items: [
-      { id: 'profile', label: 'Candidate Profile', icon: FiUser, isNew: true },
+      { id: 'profile', label: 'Candidate Profile', icon: FiUser },
       { id: 'contacts', label: 'HR Contacts', icon: FiUsers },
-      { id: 'settings', label: 'Settings', icon: FiSliders },
+      { id: 'settings', label: 'Settings', icon: FiSettings },
     ]
   }
 ]
@@ -95,9 +85,9 @@ export default function Sidebar({
   // Color mode dynamic values
   const sidebarBg = useColorModeValue('#FFFFFF', '#0B0F19')
   const sidebarBorder = useColorModeValue('#E5E7EB', '#1F2937')
-  const activeNavBg = useColorModeValue('blue.50', 'rgba(37, 99, 235, 0.18)')
-  const activeNavBorder = useColorModeValue('blue.200', 'rgba(37, 99, 235, 0.45)')
-  const activeNavColor = useColorModeValue('blue.700', '#93C5FD')
+  const activeNavBg = 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)'
+  const activeNavBorder = 'transparent'
+  const activeNavColor = '#FFFFFF'
   const inactiveNavBg = useColorModeValue('rgba(37, 99, 235, 0.08)', 'rgba(16, 20, 38, 0.6)')
   const inactiveNavColor = useColorModeValue('gray.700', '#CBD5E1')
   const inactiveNavHoverBg = useColorModeValue('gray.50', '#111827')
@@ -108,20 +98,11 @@ export default function Sidebar({
 
   // Sidebar content markup shared between desktop sidebar & mobile drawer
   const renderNavContent = (collapsed = false) => (
-    <VStack spacing={5} align="stretch" py={3}>
+    <VStack spacing={2} align="stretch" py={3}>
       {navWorkspaces.map((workspace, wIdx) => (
         <Box key={wIdx}>
-          {!collapsed && (
-            <Text
-              fontSize="xs"
-              fontFamily="pixel"
-              letterSpacing="0.08em"
-              color={groupTextColor}
-              mb={2}
-              px={3}
-            >
-              {workspace.group}
-            </Text>
+          {wIdx > 0 && (
+            <Divider borderColor="var(--arcade-border-color, #E5E7EB)" my={2} />
           )}
 
           <VStack spacing={1} align="stretch">
@@ -181,39 +162,6 @@ export default function Sidebar({
                       </Text>
                     )}
                   </HStack>
-
-                  {!collapsed && (
-                    <HStack spacing={1}>
-                      {item.tag && (
-                        <Badge
-                          bg="blue.50"
-                          color="blue.700"
-                          border="1px solid"
-                          borderColor="blue.200"
-                          fontSize="xs"
-                          px={1.5}
-                          py={0.5}
-                          borderRadius="md"
-                        >
-                          {item.tag}
-                        </Badge>
-                      )}
-                      {item.isNew && (
-                        <Badge
-                          bg="green.50"
-                          color="green.700"
-                          border="1px solid"
-                          borderColor="green.200"
-                          fontSize="xs"
-                          px={1.5}
-                          py={0.5}
-                          borderRadius="md"
-                        >
-                          NEW
-                        </Badge>
-                      )}
-                    </HStack>
-                  )}
                 </Flex>
               </Box>
             )
@@ -303,18 +251,35 @@ export default function Sidebar({
           {renderNavContent(isCollapsed)}
         </Box>
 
-        {/* Sidebar Footer */}
-        <Box p={3} borderTop="1px solid" borderColor="#E5E7EB">
+        {/* Sidebar Promo & Status Card */}
+        <Box p={3} borderTop="1px solid" borderColor={sidebarBorder}>
           {!isCollapsed ? (
-            <Flex align="center" justify="space-between" fontSize="xs">
-              <Text color="#4B5563" fontWeight="500">Local-First</Text>
-              <Badge bg="green.50" color="green.700" border="1px solid" borderColor="green.200" fontSize="xs">
-                Ready
-              </Badge>
-            </Flex>
+            <Box
+              p={3.5}
+              borderRadius="xl"
+              bg={useColorModeValue('linear-gradient(135deg, #EEF2FF 0%, #F5F3FF 100%)', 'linear-gradient(135deg, #1E1B4B 0%, #312E81 100%)')}
+              border="1px solid"
+              borderColor={useColorModeValue('#E0E7FF', '#4338CA')}
+              textAlign="center"
+            >
+              <Text fontSize="xs" fontWeight="700" color={logoHeadingColor} mb={2}>
+                Automate. Apply. Get Hired.
+              </Text>
+              <Button
+                size="xs"
+                w="full"
+                bg="#4F46E5"
+                color="#FFFFFF"
+                _hover={{ bg: '#4338CA' }}
+                borderRadius="lg"
+                onClick={() => setActiveTab('agent')}
+              >
+                Let&apos;s Go &rarr;
+              </Button>
+            </Box>
           ) : (
             <Flex justify="center">
-              <Box w="8px" h="8px" borderRadius="full" bg="green.500" />
+              <Box w="8px" h="8px" borderRadius="full" bg="#4F46E5" />
             </Flex>
           )}
         </Box>

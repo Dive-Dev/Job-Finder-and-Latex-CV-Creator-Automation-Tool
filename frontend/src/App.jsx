@@ -258,13 +258,16 @@ export default function App() {
                 />
               )}
 
-              {activeTab === 'agent' && (
+              {(activeTab === 'agent' || activeTab === 'discovery') && (
                 <AgentTab
+                  initialMode={activeTab === 'discovery' ? 'discovery' : 'agent'}
+                  userProfile={profile}
                   onNavigateTab={setActiveTab}
                   refreshJobs={refreshAll}
                   onSelectJobForCv={handleSelectJobForCv}
                   onSelectJobForCoverLetter={handleSelectJobForCoverLetter}
                   onOpenOutreachForContact={handleOpenOutreachForContact}
+                  onFindHrForCompany={handleFindHrForCompany}
                 />
               )}
 
@@ -272,16 +275,6 @@ export default function App() {
                 <BrowserAgentTab
                   jobs={jobs}
                   refreshJobs={refreshAll}
-                />
-              )}
-
-              {activeTab === 'discovery' && (
-                <DiscoveryTab
-                  userProfile={profile}
-                  refreshJobs={refreshAll}
-                  onSelectJobForCv={handleSelectJobForCv}
-                  onSelectJobForCoverLetter={handleSelectJobForCoverLetter}
-                  onFindHrForCompany={handleFindHrForCompany}
                 />
               )}
 
@@ -375,12 +368,12 @@ export default function App() {
       <Box
         as="footer"
         borderTop="1px solid"
-        borderColor="#E5E7EB"
-        bg="white"
+        borderColor="var(--arcade-border-color, #E5E7EB)"
+        bg="var(--arcade-card-bg, #FFFFFF)"
         py={2.5}
         px={{ base: 3, md: 5, lg: 6 }}
         fontSize="xs"
-        color="#4B5563"
+        color="var(--arcade-text-muted, #4B5563)"
       >
         <Flex
           maxW="1680px"
@@ -392,13 +385,13 @@ export default function App() {
         >
           <HStack spacing={2}>
             <Box w="7px" h="7px" borderRadius="full" bg="green.500" />
-            <Text fontSize="xs" color="gray.600" fontWeight="500">
+            <Text fontSize="xs" color="var(--arcade-text-main, #111827)" fontWeight="500">
               JobPulse AI &bull; Local-First Career Automation
             </Text>
           </HStack>
 
           <HStack spacing={3}>
-            <Text fontSize="xs" color="#4B5563">
+            <Text fontSize="xs" color="var(--arcade-text-muted, #4B5563)">
               Ollama Primary &bull; Human-Approved Submissions
             </Text>
           </HStack>

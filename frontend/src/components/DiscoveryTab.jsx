@@ -32,6 +32,7 @@ import {
   ModalCloseButton,
   useDisclosure,
   Textarea,
+  Progress,
 } from '@chakra-ui/react'
 import {
   FiCompass,
@@ -65,8 +66,12 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
   const [mcpLocation, setMcpLocation] = useState(defaultLoc)
   const [mcpCompany, setMcpCompany] = useState('')
   const [mcpMax, setMcpMax] = useState('15')
+  const [workModeFilter, setWorkModeFilter] = useState('all')
+  const [expFilter, setExpFilter] = useState('0-2')
+  const [dateFilter, setDateFilter] = useState('any')
   const [includeLinkedIn, setIncludeLinkedIn] = useState(true)
   const [loadingMcp, setLoadingMcp] = useState(false)
+  const [searchStage, setSearchStage] = useState('')
 
   // Direct MCP URL Scraper state
   const [mcpUrl, setMcpUrl] = useState('')
@@ -83,7 +88,22 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
   const [sortBy, setSortBy] = useState('date_desc')
 
   const uniqueCountries = React.useMemo(() => getUniqueCountries(discoveredJobs), [discoveredJobs])
-  const displayedDiscoveredJobs = React.useMemo(() => filterAndSortJobs(discoveredJobs, { countryFilter, minMatch: matchFilter, sortBy }), [discoveredJobs, countryFilter, matchFilter, sortBy])
+  const displayedDiscoveredJobs = React.useMemo(() => {
+    const base = filterAndSortJobs(discoveredJobs, { countryFilter, minMatch: matchFilter, sortBy })
+    return base.filter((j) => {
+      if (workModeFilter !== 'all') {
+        const blob = `${j.location || ''} ${j.title || ''} ${j.role_type || ''}`.toLowerCase()
+        if (workModeFilter === 'remote' && !blob.includes('remote') && !blob.includes('wfh')) return false
+        if (workModeFilter === 'hybrid' && !blob.includes('hybrid')) return false
+        if (workModeFilter === 'onsite' && (blob.includes('remote') || blob.includes('hybrid'))) return false
+      }
+      if (dateFilter === '24h') {
+        const pd = (j.posted_date || '').toLowerCase()
+        if (pd && !pd.includes('hour') && !pd.includes('min') && !pd.includes('today') && !pd.includes('just')) return false
+      }
+      return true
+    })
+  }, [discoveredJobs, countryFilter, matchFilter, sortBy, workModeFilter, dateFilter])
 
   // Synchronize when user switches profile
   React.useEffect(() => {
@@ -99,6 +119,7 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
   const handleScrapeMcp = async (e) => {
     e.preventDefault()
     setLoadingMcp(true)
+    setSearchStage('Querying LinkedIn & verified ATS feeds (Greenhouse, Lever, Naukri)...')
     try {
       const effectiveLocation = locationScope === 'country' ? 'India' : (mcpLocation.trim() || 'Bengaluru, Karnataka, India')
       const res = await api.scrapeMcp({
@@ -106,6 +127,9 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
         location: effectiveLocation,
         company: mcpCompany.trim() || undefined,
         max_results: parseInt(mcpMax),
+        work_mode: workModeFilter,
+        experience_range: expFilter,
+        date_posted: dateFilter,
         include_linkedin: includeLinkedIn,
         auto_save: true,
       })
@@ -269,8 +293,8 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
         </Flex>
       </Box>
 
-      {/* Discovery Workspaces Grid */}
-      <Grid templateColumns={{ base: '1fr', lg: '2fr 1.2fr' }} gap={6} mb={6}>
+      {/* Discovery Workspace */}
+      <Grid templateColumns={{ base: '1fr' }} gap={6} mb={6}>
         {/* Method 1: Free MCP Live ATS Scraper */}
         <Box
           className="arcade-card"
@@ -434,6 +458,53 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
                 </Button>
               </Flex>
 
+              {/* Job Discovery Filters: Work Mode, Experience, Date Posted */}
+              <Grid templateColumns={{ base: '1fr', md: 'repeat(3, 1fr)' }} gap={3}>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    WORK MODE
+                  </FormLabel>
+                  <Select size="sm" value={workModeFilter} onChange={(e) => setWorkModeFilter(e.target.value)}>
+                    <option value="all">All (Onsite / Hybrid / Remote)</option>
+                    <option value="onsite">Onsite</option>
+                    <option value="hybrid">Hybrid</option>
+                    <option value="remote">Remote</option>
+                  </Select>
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    EXPERIENCE LEVEL
+                  </FormLabel>
+                  <Select size="sm" value={expFilter} onChange={(e) => setExpFilter(e.target.value)}>
+                    <option value="0-2">0–2 Years (Entry / Junior)</option>
+                    <option value="0-1">0–1 Years (Fresher / Intern)</option>
+                    <option value="all">All Experience Levels</option>
+                  </Select>
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    DATE POSTED
+                  </FormLabel>
+                  <Select size="sm" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)}>
+                    <option value="any">Latest / Any Time</option>
+                    <option value="24h">Past 24 Hours</option>
+                    <option value="7d">Past Week</option>
+                  </Select>
+                </FormControl>
+              </Grid>
+
+              {loadingMcp && (
+                <Box p={3} bg="rgba(37, 99, 235, 0.06)" border="1px solid #BFDBFE" borderRadius="md">
+                  <Flex justify="space-between" align="center" mb={1.5}>
+                    <Text fontSize="xs" fontWeight="600" color="#2563EB">
+                      {searchStage || 'Finding matching jobs...'}
+                    </Text>
+                    <Badge bg="#2563EB" color="#FFFFFF" fontSize="2xs">IN PROGRESS</Badge>
+                  </Flex>
+                  <Progress size="xs" isIndeterminate colorScheme="blue" borderRadius="full" />
+                </Box>
+              )}
+
               {/* Priority Target Companies Quick Selector */}
               <Box pt={3} borderTop="2px dashed rgba(37, 99, 235, 0.08)">
                 <Text fontSize="xs" color="#374151" mb={2}>
@@ -471,63 +542,6 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
               </Box>
             </VStack>
           </form>
-        </Box>
-
-        {/* Method 2: Inspect Any URL via Free MCP */}
-        <Box
-          className="arcade-card"
-          p={5}
-          bg="white"
-          border="1px solid" borderColor="gray.200"
-          boxShadow="xs"
-        >
-          <Flex align="center" justify="space-between" mb={2}>
-            <Text fontSize="xs" color="#374151" textTransform="uppercase">
-              🔍 METHOD 2: DECRYPT Job URL
-            </Text>
-            <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs">
-              MCP PARSER
-            </Badge>
-          </Flex>
-          <Text fontSize="xs" color="#4B5563" mb={3}>
-            Extract clean JD text, requirements, and required skills directly from any posting URL.
-          </Text>
-
-          <form onSubmit={handleScrapeUrlMcp}>
-            <VStack spacing={3.5} align="stretch">
-              <FormControl isRequired>
-                <FormLabel fontSize="xs" color="#374151" mb={1}>
-                  JOB POSTING URL
-                </FormLabel>
-                <Input
-                  size="sm"
-                  value={mcpUrl}
-                  onChange={(e) => setMcpUrl(e.target.value)}
-                  placeholder="https://boards.greenhouse.io/... or https://jobs.lever.co/..."
-                  bg="rgba(9, 12, 23, 0.9)"
-                  border="1px solid" borderColor="gray.200"
-                  _focus={{ borderColor: '#2563EB', boxShadow: '2px 2px 0px #374151' }}
-                  color="#111827"
-                />
-              </FormControl>
-
-              <Button
-                type="submit"
-                size="sm"
-                className="arcade-btn-orange"
-                isLoading={loadingMcpUrl}
-                leftIcon={<FiSearch />}
-              >
-                DECRYPT VIA MCP
-              </Button>
-            </VStack>
-          </form>
-
-          <Box mt={4} pt={3} borderTop="2px dashed rgba(37, 99, 235, 0.08)">
-            <Text fontSize="xs" color="gray.700">
-              🛡️ <b style={{ color: '#374151' }}>DUPLICATE SHIELD:</b> Every opportunity is checked by canonical key, canonical URL, and normalized company + role. Never re-adds existing Jobs.
-            </Text>
-          </Box>
         </Box>
       </Grid>
 
@@ -785,6 +799,53 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
                                 {score}% Match
                               </Text>
                             </Flex>
+
+              {/* Job Discovery Filters: Work Mode, Experience, Date Posted */}
+              <Grid templateColumns={{ base: '1fr', md: 'repeat(3, 1fr)' }} gap={3}>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    WORK MODE
+                  </FormLabel>
+                  <Select size="sm" value={workModeFilter} onChange={(e) => setWorkModeFilter(e.target.value)}>
+                    <option value="all">All (Onsite / Hybrid / Remote)</option>
+                    <option value="onsite">Onsite</option>
+                    <option value="hybrid">Hybrid</option>
+                    <option value="remote">Remote</option>
+                  </Select>
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    EXPERIENCE LEVEL
+                  </FormLabel>
+                  <Select size="sm" value={expFilter} onChange={(e) => setExpFilter(e.target.value)}>
+                    <option value="0-2">0–2 Years (Entry / Junior)</option>
+                    <option value="0-1">0–1 Years (Fresher / Intern)</option>
+                    <option value="all">All Experience Levels</option>
+                  </Select>
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    DATE POSTED
+                  </FormLabel>
+                  <Select size="sm" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)}>
+                    <option value="any">Latest / Any Time</option>
+                    <option value="24h">Past 24 Hours</option>
+                    <option value="7d">Past Week</option>
+                  </Select>
+                </FormControl>
+              </Grid>
+
+              {loadingMcp && (
+                <Box p={3} bg="rgba(37, 99, 235, 0.06)" border="1px solid #BFDBFE" borderRadius="md">
+                  <Flex justify="space-between" align="center" mb={1.5}>
+                    <Text fontSize="xs" fontWeight="600" color="#2563EB">
+                      {searchStage || 'Finding matching jobs...'}
+                    </Text>
+                    <Badge bg="#2563EB" color="#FFFFFF" fontSize="2xs">IN PROGRESS</Badge>
+                  </Flex>
+                  <Progress size="xs" isIndeterminate colorScheme="blue" borderRadius="full" />
+                </Box>
+              )}
                             <Box className="arcade-hp-bar" h="8px">
                               <Box className="arcade-hp-fill" w={`${score}%`} />
                             </Box>

@@ -15,17 +15,18 @@ import {
 import {
   FiPlus,
   FiRefreshCw,
-  FiCpu,
-  FiList,
+  FiBarChart2,
+  FiLayers,
   FiCompass,
+  FiSend,
   FiBriefcase,
-  FiGlobe,
+  FiSearch,
   FiFileText,
-  FiMail,
-  FiAward,
-  FiZap,
+  FiEdit3,
+  FiMessageSquare,
+  FiTarget,
   FiUsers,
-  FiSliders,
+  FiSettings,
   FiUser,
   FiExternalLink,
   FiSun,
@@ -37,20 +38,20 @@ import { api } from '../api'
 import { lofiEngine } from '../utils/lofiPlayer'
 
 const TAB_META = {
-  dashboard: { title: 'Progress Dashboard', icon: FiCpu, badge: 'OVERVIEW' },
-  agent: { title: 'Autonomous Agent', icon: FiCpu, badge: 'AUTO PILOT' },
-  browser: { title: 'Browser Agent & Approval', icon: FiGlobe, badge: 'HUMAN GATE' },
-  pipeline: { title: 'Pipeline Tracker', icon: FiList, badge: 'TRACKING' },
-  discovery: { title: 'Job Discovery', icon: FiCompass, badge: 'SCRAPERS' },
-  companies: { title: 'Company Sites', icon: FiBriefcase, badge: 'PORTALS' },
-  intel: { title: 'Company Deep Intel', icon: FiGlobe, badge: 'HUMAN CRAWLER' },
-  latex: { title: 'LaTeX CV Studio', icon: FiFileText, badge: 'ATS READY' },
-  coverletter: { title: 'Cover Letter Studio', icon: FiMail, badge: 'AI TAILOR' },
-  prep: { title: 'Interview & Tech Prep', icon: FiAward, badge: 'AI COACH' },
-  contacts: { title: 'People & Referrals', icon: FiUsers, badge: 'HUNTER / APOLLO' },
-  ai: { title: 'AI JD Inspector', icon: FiZap, badge: 'ANALYSIS' },
-  profile: { title: 'Candidate Profile & AI Persona', icon: FiUser, badge: 'CAREER BLUEPRINT' },
-  settings: { title: 'System Settings', icon: FiSliders, badge: 'CONFIG' },
+  dashboard: { title: 'Progress Dashboard', icon: FiBarChart2 },
+  agent: { title: 'Job Discovery', icon: FiCompass },
+  browser: { title: 'Auto Apply Pilot', icon: FiSend },
+  pipeline: { title: 'Pipeline Tracker', icon: FiLayers },
+  discovery: { title: 'Job Discovery', icon: FiCompass },
+  companies: { title: 'Company Portals', icon: FiBriefcase },
+  intel: { title: 'Company Research', icon: FiSearch },
+  latex: { title: 'LaTeX CV Studio', icon: FiFileText },
+  coverletter: { title: 'Cover Letters', icon: FiEdit3 },
+  prep: { title: 'Interview Prep', icon: FiMessageSquare },
+  contacts: { title: 'HR Contacts', icon: FiUsers },
+  ai: { title: 'JD Analyzer', icon: FiTarget },
+  profile: { title: 'Candidate Profile', icon: FiUser },
+  settings: { title: 'Settings', icon: FiSettings },
 }
 
 export default function TopBar({
@@ -175,21 +176,6 @@ export default function TopBar({
               {meta.title}
             </Heading>
           </VStack>
-          {meta.badge && (
-            <Badge
-              bg="gray.100"
-              color="gray.700"
-              border="1px solid"
-              borderColor="gray.200"
-              fontSize="xs"
-              px={2}
-              py={0.5}
-              borderRadius="md"
-              display={{ base: 'none', lg: 'inline-block' }}
-            >
-              {meta.badge}
-            </Badge>
-          )}
         </HStack>
 
         {/* Right: Clean Utility Controls */}
@@ -198,7 +184,7 @@ export default function TopBar({
           <Button
             size="sm"
             variant="outline"
-            borderColor={lofiPlaying ? '#2563EB' : 'gray.200'}
+            borderColor={lofiPlaying ? '#2563EB' : syncBorder}
             color={lofiPlaying ? '#2563EB' : syncColor}
             bg={syncBg}
             leftIcon={<FiMusic size={14} />}
@@ -260,32 +246,43 @@ export default function TopBar({
             bg={syncBg}
             color={syncColor}
             _hover={{ opacity: 0.9 }}
-            leftIcon={<FiUser size={15} />}
             onClick={onOpenLogin}
             fontSize="xs"
-            px={3}
+            pl={1.5}
+            pr={3}
+            gap={2}
             title="View Profile"
           >
+            <Flex
+              w="22px"
+              h="22px"
+              borderRadius="full"
+              bg="#4F46E5"
+              color="#FFFFFF"
+              align="center"
+              justify="center"
+              fontSize="10px"
+              fontWeight="700"
+            >
+              {(currentUser?.name || 'D S').split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
+            </Flex>
             {currentUser?.name || 'Profile'}
           </Button>
 
           {/* Pop Out Screen (New Tab) */}
           {/* Open in New Tab */}
           <Button
-            as="a"
-            href={`#/${activeTab}`}
-            target="_blank"
-            rel="noopener noreferrer"
             size="sm"
             variant="outline"
-            borderColor="gray.200"
-            color="gray.700"
-            bg="white"
-            _hover={{ bg: 'gray.50', borderColor: 'gray.300' }}
+            borderColor={syncBorder}
+            color={syncColor}
+            bg={syncBg}
+            _hover={{ opacity: 0.9 }}
             leftIcon={<FiExternalLink size={14} />}
             fontSize="xs"
             px={3}
             title="Open this view in a new tab"
+            onClick={() => window.open(`${window.location.origin}/#/${activeTab}`, '_blank', 'noopener,noreferrer')}
             display={{ base: 'none', sm: 'inline-flex' }}
           >
             Open Tab
@@ -295,10 +292,10 @@ export default function TopBar({
           <Button
             size="sm"
             variant="outline"
-            borderColor="gray.200"
-            color="gray.700"
-            bg="white"
-            _hover={{ bg: 'gray.50', borderColor: 'gray.300' }}
+            borderColor={syncBorder}
+            color={syncColor}
+            bg={syncBg}
+            _hover={{ opacity: 0.9 }}
             leftIcon={<FiRefreshCw size={14} className={syncing ? 'spin' : ''} />}
             isLoading={syncing}
             onClick={handleSyncSheets}

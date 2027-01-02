@@ -48,6 +48,28 @@ import JobDetailDrawer from './JobDetailDrawer'
 import { matchComplexJobQuery } from '../utils/queryParser'
 import { detectCountry, getCountryFlag, getUniqueCountries, filterAndSortJobs, MATCH_PERCENT_OPTIONS } from '../utils/locationHelper'
 
+function getJobSourceInfo(job) {
+  const src = (job?.source || '').toLowerCase()
+  const ats = (job?.ats_provider || '').toLowerCase()
+  const url = (job?.job_url || job?.career_page_url || '').toLowerCase()
+  if (src.includes('linkedin') || url.includes('linkedin.com')) {
+    return { label: 'LinkedIn', bg: 'blue.50', color: 'blue.700' }
+  }
+  if (ats.includes('greenhouse') || src.includes('greenhouse') || url.includes('greenhouse.io')) {
+    return { label: 'Career Site (Greenhouse)', bg: 'green.50', color: 'green.700' }
+  }
+  if (ats.includes('lever') || src.includes('lever') || url.includes('lever.co')) {
+    return { label: 'Career Site (Lever)', bg: 'green.50', color: 'green.700' }
+  }
+  if (ats.includes('workday') || src.includes('workday') || url.includes('myworkdayjobs')) {
+    return { label: 'Career Site (Workday)', bg: 'purple.50', color: 'purple.700' }
+  }
+  if (src.includes('naukri') || ats.includes('naukri') || url.includes('naukri.com')) {
+    return { label: 'Naukri', bg: 'teal.50', color: 'teal.700' }
+  }
+  return { label: job?.source || 'Company Career Site', bg: 'gray.100', color: 'gray.700' }
+}
+
 export default function PipelineTab({
   jobs = [],
   refreshJobs,
@@ -598,9 +620,14 @@ export default function PipelineTab({
 
                           {/* Company */}
                           <Td py={3}>
-                            <Text color="blue.700" fontWeight="600" fontSize="xs">
-                              {j.company}
-                            </Text>
+                            <VStack align="start" spacing={1}>
+                              <Text color="blue.700" fontWeight="600" fontSize="xs">
+                                {j.company}
+                              </Text>
+                              <Badge fontSize="2xs" px={1.5} py={0.5} bg={getJobSourceInfo(j).bg} color={getJobSourceInfo(j).color} borderRadius="sm">
+                                {getJobSourceInfo(j).label}
+                              </Badge>
+                            </VStack>
                           </Td>
 
                           {/* Location & Country */}
@@ -887,6 +914,9 @@ export default function PipelineTab({
                               </Badge>
                             </Flex>
                             <Text fontSize="xs" color="#374151" fontWeight="700">{j.company}</Text>
+                            <Badge mt={1} fontSize="2xs" px={1.5} py={0.5} bg={getJobSourceInfo(j).bg} color={getJobSourceInfo(j).color} borderRadius="sm">
+                              {getJobSourceInfo(j).label}
+                            </Badge>
                             <HStack spacing={1} mt={1}>
                               <Text fontSize="xs">{countryFlag}</Text>
                               <Text fontSize="xs" color={kanbanTextSub} isTruncated maxW="180px">

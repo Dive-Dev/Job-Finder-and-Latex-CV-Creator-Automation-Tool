@@ -201,7 +201,7 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
         <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
           <Box>
             <HStack spacing={2.5}>
-              <Heading size="md" color="#111827">Browser Assistant &amp; Application Review</Heading>
+              <Heading size="md" color="#111827">Auto Apply Pilot</Heading>
               <Badge colorScheme={browserStatus?.playwright_installed ? 'green' : 'gray'}>
                 {browserStatus?.playwright_installed ? 'Browser Ready' : 'Browser Not Installed'}
               </Badge>

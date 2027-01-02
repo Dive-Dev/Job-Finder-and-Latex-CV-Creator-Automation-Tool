@@ -37,9 +37,16 @@ import {
 import { api } from '../api'
 import { detectCountry, getCountryFlag, getUniqueCountries, filterAndSortJobs, MATCH_PERCENT_OPTIONS } from '../utils/locationHelper'
 
-export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv, onSelectJobForCoverLetter, onOpenOutreachForContact }) {
+import DiscoveryTab from './DiscoveryTab'
+
+export default function AgentTab({ initialMode = 'agent', userProfile, onNavigateTab, refreshJobs, onSelectJobForCv, onSelectJobForCoverLetter, onOpenOutreachForContact, onFindHrForCompany }) {
   const toast = useToast()
   const terminalBottomRef = useRef(null)
+  const [workspaceMode, setWorkspaceMode] = useState(initialMode)
+
+  useEffect(() => {
+    setWorkspaceMode(initialMode)
+  }, [initialMode])
 
   // Mission Config
   const [targetRoles, setTargetRoles] = useState('Junior Full-Stack Developer, SDE 1, Associate Software Engineer, Junior Backend Developer, Associate AI Engineer, GenAI Developer, Solutions Analyst, Junior Data Analyst')
@@ -299,6 +306,40 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
 
   return (
     <Box maxW="1500px" mx="auto" py={2}>
+      {/* Unified Mode Switcher: Autonomous Agent + Live ATS & LinkedIn Discovery */}
+      <HStack spacing={2} mb={4} wrap="wrap">
+        <Button
+          size="sm"
+          bg={workspaceMode === 'agent' ? '#2563EB' : 'transparent'}
+          color={workspaceMode === 'agent' ? '#FFFFFF' : 'var(--arcade-text-main, #111827)'}
+          variant={workspaceMode === 'agent' ? 'solid' : 'outline'}
+          _hover={{ bg: workspaceMode === 'agent' ? '#1D4ED8' : undefined }}
+          onClick={() => setWorkspaceMode('agent')}
+        >
+          Autonomous Job Agent
+        </Button>
+        <Button
+          size="sm"
+          bg={workspaceMode === 'discovery' ? '#2563EB' : 'transparent'}
+          color={workspaceMode === 'discovery' ? '#FFFFFF' : 'var(--arcade-text-main, #111827)'}
+          variant={workspaceMode === 'discovery' ? 'solid' : 'outline'}
+          _hover={{ bg: workspaceMode === 'discovery' ? '#1D4ED8' : undefined }}
+          onClick={() => setWorkspaceMode('discovery')}
+        >
+          Live ATS &amp; LinkedIn Discovery
+        </Button>
+      </HStack>
+
+      {workspaceMode === 'discovery' ? (
+        <DiscoveryTab
+          userProfile={userProfile}
+          refreshJobs={refreshJobs}
+          onSelectJobForCv={onSelectJobForCv}
+          onSelectJobForCoverLetter={onSelectJobForCoverLetter}
+          onFindHrForCompany={onFindHrForCompany}
+        />
+      ) : (
+      <>
       {/* Candidate Agent Banner */}
       <Box
         className="arcade-card"
@@ -316,7 +357,7 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
               </Text>
               <Badge
                 bg={isRunning ? '#2563EB' : agentStatus.state === 'completed' ? '#374151' : '#2563EB'}
-                color="#111827"
+                color="#FFFFFF"
                 fontSize="xs"
                 px={2}
                 py={0.5}
@@ -934,6 +975,8 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
             </Table>
           </Box>
         </Box>
+      )}
+      </>
       )}
     </Box>
   )
