@@ -325,7 +325,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
                     justify="space-between"
                     align="center"
                     p={2}
-                    bg="gray.50"
+                    bg="var(--surface-sub)"
                     border="1px solid rgba(37, 99, 235, 0.08)"
                   >
                     <Box minW="0" flex="1">
@@ -489,7 +489,7 @@ export default function ContactsTab({ onOpenOutreachForContact, initialCompany =
                         <Td py={3} borderColor="rgba(37, 99, 235, 0.08)">
                           <VStack align="start" spacing={1}>
                             <HStack spacing={1}>
-                              <Code className="font-mono" fontSize="xs" bg="gray.50" color="#111827" border="1px solid #2563EB">
+                              <Code className="font-mono" fontSize="xs" bg="var(--surface-sub)" color="var(--arcade-text-main)" border="1px solid #2563EB">
                                 {c.predicted_email}
                               </Code>
                               <Button

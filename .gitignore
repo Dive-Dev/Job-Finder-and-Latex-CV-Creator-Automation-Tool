@@ -13,16 +13,24 @@ ENV/
 
 # Database & SQLite
 *.db
+*.db-wal
+*.db-shm
 *.sqlite3
+backups/
 
 # Credentials & Secrets
 creds.json
 
-# Build & LaTeX artifacts
+# Build, LaTeX & Browser Profile Artifacts (never commit cookies or personal docs)
+output/browser_profile/
+output/browser_screenshots/
+output/browser_videos/
 output/*.pdf
+output/*.tex
 output/*.aux
 output/*.log
 output/*.out
 output/*.fls
 output/*.fdb_latexmk
 output/*.synctex.gz
+frontend/node_modules/

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>JobPulse AI Live Progress</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 390px;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: #FFFFFF;
+      color: #111827;
+      padding: 14px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #E5E7EB;
+    }
+    .title { font-size: 14px; font-weight: 700; color: #111827; }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: #EFF6FF;
+      color: #2563EB;
+      border: 1px solid #BFDBFE;
+    }
+    .badge.offline { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+    .card {
+      background: #FAFAFA;
+      border: 1px solid #E5E7EB;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .label { font-size: 11px; font-weight: 600; color: #4B5563; margin-bottom: 4px; text-transform: uppercase; }
+    .activity { font-size: 12px; font-weight: 600; color: #111827; word-break: break-word; }
+    .log {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      color: #1F2937;
+      max-height: 170px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .stat {
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 6px;
+      padding: 6px;
+      text-align: center;
+    }
+    .stat-num { font-size: 14px; font-weight: 700; color: #2563EB; }
+    .stat-lbl { font-size: 10px; color: #4B5563; }
+    .row { display: flex; gap: 6px; margin-bottom: 8px; }
+    button {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid #D1D5DB;
+      background: #FFFFFF;
+      color: #111827;
+    }
+    button:hover { background: #F3F4F6; }
+    button.primary { background: #2563EB; color: #FFFFFF; border-color: #2563EB; }
+    button.primary:hover { background: #1D4ED8; }
+    button.danger { background: #FFFFFF; color: #B91C1C; border-color: #FCA5A5; }
+    button.danger:hover { background: #FEF2F2; }
+    .note { font-size: 11px; color: #4B5563; text-align: center; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">JobPulse AI Companion</div>
+    <span id="connBadge" class="badge">Connecting...</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div id="statJobs" class="stat-num">0</div>
+      <div class="stat-lbl">Jobs</div>
+    </div>
+    <div class="stat">
+      <div id="statApproved" class="stat-num">0</div>
+      <div class="stat-lbl">Approved</div>
+    </div>
+    <div class="stat">
+      <div id="statSubmitted" class="stat-num">0</div>
+      <div class="stat-lbl">Verified</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Current Status</div>
+    <div id="activityText" class="activity">Checking local server...</div>
+    <div id="batchBox" style="display:none;margin-top:8px;">
+      <div id="batchText" style="font-size:11px;font-weight:600;color:#2563EB;margin-bottom:4px;"></div>
+      <div style="height:6px;background:#E5E7EB;border-radius:9999px;overflow:hidden;">
+        <div id="batchFill" style="height:100%;width:0%;background:#2563EB;transition:width 0.3s;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Live Activity Log</div>
+    <div id="logBox" class="log">Waiting for activity...</div>
+  </div>
+
+  <div class="row">
+    <button id="btnPause">Pause</button>
+    <button id="btnResume">Resume</button>
+    <button id="btnStop" class="danger">Stop</button>
+  </div>
+
+  <div class="row">
+    <button id="btnSendTab" class="primary">Analyze Current Job Tab</button>
+  </div>
+  <div class="row">
+    <button id="btnOpenUI">Open JobPulse Dashboard</button>
+  </div>
+
+  <div id="msgNote" class="note">Local-only (127.0.0.1:5000) • Press Ctrl+X on page to stop</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

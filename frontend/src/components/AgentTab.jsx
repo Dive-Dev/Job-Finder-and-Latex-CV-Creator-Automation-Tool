@@ -396,8 +396,26 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
             </FormControl>
 
             <HStack spacing={3}>
+              <FormControl flex={1.3}>
+                <FormLabel fontSize="xs" color="gray.700" mb={1}>LOCATION SCOPE</FormLabel>
+                <Select
+                  size="sm"
+                  value={targetLocation.trim().toLowerCase() === 'india' ? 'country' : 'city'}
+                  onChange={(e) => {
+                    if (e.target.value === 'country') setTargetLocation('India')
+                    else if (targetLocation.trim().toLowerCase() === 'india' || !targetLocation.trim()) setTargetLocation('Bengaluru, Karnataka, India')
+                  }}
+                  isDisabled={isRunning}
+                  bg="gray.50"
+                  border="1px solid" borderColor="gray.200"
+                  color="#111827"
+                >
+                  <option value="city">Specific City / Place</option>
+                  <option value="country">Country-wide (India)</option>
+                </Select>
+              </FormControl>
               <FormControl flex={2}>
-                <FormLabel fontSize="xs" color="gray.700" mb={1}>REALM / LOCATION</FormLabel>
+                <FormLabel fontSize="xs" color="gray.700" mb={1}>CITY / PLACE / COUNTRY</FormLabel>
                 <Input
                   size="sm"
                   value={targetLocation}
@@ -446,7 +464,7 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
               </FormControl>
             </HStack>
 
-            <Box bg="gray.50" p={3} border="1px solid rgba(37, 99, 235, 0.08)">
+            <Box bg="var(--surface-sub)" p={3} border="1px solid rgba(37, 99, 235, 0.08)">
               <Text fontSize="xs" color="#374151" mb={2}>AUTOPILOT CAPABILITIES:</Text>
               <VStack align="start" spacing={1.5}>
                 <Checkbox size="sm" isChecked={autoTailor} onChange={(e) => setAutoTailor(e.target.checked)}>
@@ -559,7 +577,7 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
             </HStack>
 
             {/* Status Message Card */}
-            <Box bg="gray.50" p={3} border="1px solid rgba(37, 99, 235, 0.08)">
+            <Box bg="var(--surface-sub)" p={3} border="1px solid rgba(37, 99, 235, 0.08)">
               <Flex align="center" gap={2} mb={1}>
                 {modelStatus?.connected ? (
                   <Text fontSize="xs" color="#374151">✅ ONLINE & RESPONSIVE</Text>
@@ -646,9 +664,9 @@ export default function AgentTab({ onNavigateTab, refreshJobs, onSelectJobForCv,
 
         {/* Execution Telemetry Log */}
         <Box
-          bg="#FAFAFA"
+          bg="var(--surface-sub)"
           border="1px solid"
-          borderColor="#E5E7EB"
+          borderColor="var(--arcade-border-color)"
           borderRadius="lg"
           p={3.5}
           className="font-mono"

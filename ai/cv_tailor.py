@@ -235,9 +235,140 @@ def calculate_ats_match(profile, job_data):
     }
 
 
-def is_job_eligible_for_profile(profile, job_data, match_data=None):
+def parse_posted_timestamp(posted_str):
     """
-    Enforces candidate instructions (experience range and excluded core skills)
+    Converts relative ('Just now', '2 hours ago', '3 days ago') or ISO date strings
+    into an epoch timestamp for sorting latest-posted jobs first.
+    """
+    if not posted_str:
+        return 0.0
+    import datetime as _dt
+    s = str(posted_str).strip()
+    now = _dt.datetime.now()
+
+    # Check embedded or standalone ISO date YYYY-MM-DD
+    iso_m = re.search(r'(\d{4}-\d{2}-\d{2})', s)
+    if iso_m:
+        try:
+            return _dt.datetime.strptime(iso_m.group(1), "%Y-%m-%d").timestamp()
+        except Exception:
+            pass
+
+    low = s.lower()
+    if any(k in low for k in ("just now", "today", "few seconds", "moments ago", "active")):
+        return now.timestamp()
+    if "yesterday" in low:
+        return (now - _dt.timedelta(days=1)).timestamp()
+
+    m = re.search(r'(\d+)\s*\+?\s*(minute|min|hour|hr|day|week|wk|month|mo)s?', low)
+    if m:
+        val = int(m.group(1))
+        unit = m.group(2)
+        if unit.startswith("min"):
+            return (now - _dt.timedelta(minutes=val)).timestamp()
+        if unit.startswith("h"):
+            return (now - _dt.timedelta(hours=val)).timestamp()
+        if unit.startswith("d"):
+            return (now - _dt.timedelta(days=val)).timestamp()
+        if unit.startswith("w"):
+            return (now - _dt.timedelta(weeks=val)).timestamp()
+        if unit.startswith("mo"):
+            return (now - _dt.timedelta(days=val * 30)).timestamp()
+    return 0.0
+
+
+def location_matches(job_location, target_location):
+    """
+    Checks whether a job's location matches the user's requested target_location.
+    Prevents stray foreign/remote-US/other-city jobs from slipping through.
+    """
+    if not target_location or target_location.strip().lower() in ("any", "all", "worldwide", "global"):
+        return True
+
+    tl = target_location.lower().strip()
+    jl = (job_location or "").lower().strip()
+
+    # Reject explicit placeholder / unknown locations only if they conflict in text,
+    # otherwise unknown/empty location is rejected when a specific country/city is requested.
+    if not jl or jl in ("remote / specified in posting", "not specified", "n/a"):
+        return False
+
+    tl_tokens = [t.strip() for t in re.split(r'[,/;]+', tl) if t.strip()]
+    generic_countries = {"india", "germany", "deutschland", "remote", "any"}
+    specific_tokens = [t for t in tl_tokens if t not in generic_countries]
+
+    alias_map = {
+        "bengaluru": ["bengaluru", "bangalore", "karnataka"],
+        "bangalore": ["bengaluru", "bangalore", "karnataka"],
+        "mumbai": ["mumbai", "bombay", "maharashtra"],
+        "pune": ["pune", "maharashtra"],
+        "hyderabad": ["hyderabad", "telangana"],
+        "chennai": ["chennai", "madras", "tamil nadu"],
+        "kolkata": ["kolkata", "calcutta", "west bengal"],
+        "kochi": ["kochi", "cochin", "ernakulam", "kerala"],
+        "delhi": ["delhi", "new delhi", "ncr", "gurgaon", "gurugram", "noida"],
+        "gurgaon": ["gurgaon", "gurugram", "ncr", "delhi", "haryana"],
+        "gurugram": ["gurgaon", "gurugram", "ncr", "delhi", "haryana"],
+        "noida": ["noida", "ncr", "delhi", "uttar pradesh"],
+    }
+
+    india_cities = {
+        "india", "bengaluru", "bangalore", "hyderabad", "mumbai", "bombay", "pune",
+        "chennai", "kolkata", "kochi", "ahmedabad", "jaipur", "gurgaon", "gurugram",
+        "noida", "delhi", "new delhi", "ncr", "chandigarh", "indore", "karnataka",
+        "maharashtra", "telangana", "tamil nadu", "kerala", "haryana", "uttar pradesh"
+    }
+    foreign_markers = (
+        "united states", "usa", "u.s.", "san francisco", "new york", "seattle", "austin",
+        "boston", "chicago", "los angeles", "california", "texas", "north america",
+        "canada", "toronto", "vancouver", "united kingdom", "uk", "london", "manchester",
+        "germany", "deutschland", "berlin", "munich", "münchen", "frankfurt", "hamburg",
+        "france", "paris", "netherlands", "amsterdam", "singapore", "australia", "sydney",
+        "melbourne", "dubai", "uae", "ireland", "dublin", "poland", "spain", "japan", "tokyo",
+        "emea", "latam"
+    )
+
+    wants_india = "india" in tl_tokens or any(t in india_cities for t in tl_tokens)
+    if wants_india:
+        # Reject if job explicitly mentions a non-India country/region/city
+        if any(re.search(r'\b' + re.escape(fm) + r'\b', jl) for fm in foreign_markers):
+            return False
+        if re.search(r'\b(us|uk|eu|ca|au|de|sg)\b', jl) and "india" not in jl:
+            return False
+
+    # Build allowed aliases for the requested target_location
+    allowed = set(specific_tokens)
+    for tok in specific_tokens:
+        if tok in alias_map:
+            allowed.update(alias_map[tok])
+    if not specific_tokens and wants_india:
+        allowed.update(india_cities)
+
+    # Allow "Remote, India" / "Remote" ONLY when user chose country-wide ("India") or explicitly asked for "Remote"
+    wants_remote = "remote" in tl_tokens
+    if "remote" in jl or "work from home" in jl or "wfh" in jl:
+        if wants_remote:
+            if not wants_india or "india" in jl or not any(c in jl for c in (",", "-")):
+                return True
+        elif not specific_tokens and wants_india:
+            if "india" in jl or not any(c in jl for c in (",", "-")):
+                return True
+            if any(ic in jl for ic in india_cities):
+                return True
+
+    if any(len(a) >= 2 and re.search(r'\b' + re.escape(a) + r'\b', jl) for a in allowed):
+        return True
+
+    # If user asked for a broad country like "India", any Indian city matches
+    if wants_india and not specific_tokens:
+        return any(re.search(r'\b' + re.escape(ic) + r'\b', jl) for ic in india_cities)
+
+    return False
+
+
+def is_job_eligible_for_profile(profile, job_data, match_data=None, target_location=None):
+    """
+    Enforces candidate instructions (experience range, target location, and excluded core skills)
     before saving any discovered job into the database.
     Returns (eligible: bool, reason: str).
     """
@@ -246,6 +377,7 @@ def is_job_eligible_for_profile(profile, job_data, match_data=None):
 
     title = (job_data.get("title") or job_data.get("role") or "").lower()
     desc = (job_data.get("description") or "").lower()
+    job_loc = (job_data.get("location") or "").strip()
     exp_range = (profile.get("experience_years_range") or "").lower()
     profile_title = (profile.get("title") or "").lower()
     user_is_senior = any(k in profile_title for k in ("senior", "staff", "principal", "lead", "director", "architect"))
@@ -253,18 +385,30 @@ def is_job_eligible_for_profile(profile, job_data, match_data=None):
     # 1. Experience level gate for 0-2 years / junior candidates
     if ("0-2" in exp_range or "0–2" in exp_range) and not user_is_senior:
         senior_title_kw = (
-            "senior", "sr.", "sr ", "staff", "principal", "lead",
-            "director", "architect", "head of", "vp ", "manager",
-            "iii", "iv", "l5", "l6", "sde-2", "sde 2", "sde ii", "swe ii"
+            "senior", "sr.", "sr", "staff", "principal", "lead",
+            "director", "architect", "head of", "vp", "manager",
+            "mid-level", "mid level", "intermediate", "experienced",
+            "ii", "iii", "iv", "l4", "l5", "l6",
+            "sde-2", "sde 2", "sde2", "sde ii", "swe ii", "swe 2", "swe2",
+            "engg 2", "engineer 2", "developer 2", "level 2", "level 3"
         )
         for kw in senior_title_kw:
             if re.search(r'\b' + re.escape(kw.strip()) + r'\b', title):
-                return False, f"Title requires senior/mid-senior level ({kw.strip()})"
+                return False, f"Title requires senior/mid-level ({kw.strip()})"
 
-        if re.search(r'\b([3-9]|1[0-5])\s*\+?\s*(years|yrs)\b', desc):
+        if re.search(r'\b([3-9]|1[0-5])\s*[-–to]*\s*([3-9]|1[0-5])?\s*\+?\s*(years|yrs)\b', desc):
             return False, "Description requires 3+ years of experience (target: 0-2 years)"
+        if re.search(r'\b2\s*[-–to]+\s*([4-9]|1[0-5])\s*\+?\s*(years|yrs)\b', desc):
+            return False, "Description requires 2-4+ years of experience (target: 0-2 years)"
+        if re.search(r'\b(minimum|min\.?|at least)\s*([3-9]|1[0-5])\s*\+?\s*(years|yrs)\b', desc):
+            return False, "Description requires minimum 3+ years of experience (target: 0-2 years)"
 
-    # 2. Excluded core skills gate (e.g. Java, Go, Terraform, Kubernetes at core)
+    # 2. Target location gate (respects explicit search location or profile location)
+    effective_loc = target_location or profile.get("location") or ""
+    if effective_loc and not location_matches(job_loc, effective_loc):
+        return False, f"Location '{job_loc or 'Unspecified'}' does not match target '{effective_loc}'"
+
+    # 3. Excluded core skills gate (e.g. Java, Go, Terraform, Kubernetes at core)
     excluded_core = [s.strip().lower() for s in (profile.get("excluded_core_skills") or []) if s and s.strip()]
     if excluded_core:
         for ex in excluded_core:

@@ -590,8 +590,8 @@ export default function CoverLetterStudio({ jobs = [], profile = {}, initialJob 
                 {/* Formatted Letter Preview */}
                 <TabPanel p={6}>
                   <Box
-                    bg="gray.50"
-                    color="#111827"
+                    bg="var(--surface-sub)"
+                    color="var(--arcade-text-main)"
                     p={{ base: 6, md: 8 }}
                     border="1px solid" borderColor="gray.200"
                     fontSize="13.5px"

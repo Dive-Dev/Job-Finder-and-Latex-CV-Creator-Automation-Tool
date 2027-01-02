@@ -76,6 +76,7 @@ def fetch_greenhouse_jobs(company_slug):
         raw_jobs = data.get("jobs", [])
         for j in raw_jobs:
             loc = j.get("location", {}).get("name", "Remote / Specified in Posting")
+            posted = (j.get("updated_at") or "")[:10]
             jobs.append({
                 "id": f"gh-{j.get('id')}",
                 "title": j.get("title", "Software Engineer"),
@@ -85,6 +86,7 @@ def fetch_greenhouse_jobs(company_slug):
                 "job_url": j.get("absolute_url", ""),
                 "career_page_url": f"https://boards.greenhouse.io/{company_slug}",
                 "ats_provider": "Greenhouse",
+                "posted_date": posted,
                 "description": f"Live opening for {j.get('title')} at {company_slug.title()}. Location: {loc}.",
                 "role_type": "Full-Time",
                 "status": "Wishlist"
@@ -107,9 +109,12 @@ def fetch_lever_jobs(company_slug):
             raw_jobs = json.loads(response.read().decode('utf-8'))
             
         if isinstance(raw_jobs, list):
+            import datetime as _dt
             for j in raw_jobs:
                 cats = j.get("categories", {})
                 loc = cats.get("location") or "Remote / Specified in Posting"
+                created_ms = j.get("createdAt")
+                posted = _dt.datetime.fromtimestamp(created_ms / 1000).strftime("%Y-%m-%d") if created_ms else ""
                 jobs.append({
                     "id": f"lev-{j.get('id')}",
                     "title": j.get("text", "Software Engineer"),
@@ -119,6 +124,7 @@ def fetch_lever_jobs(company_slug):
                     "job_url": j.get("hostedUrl", ""),
                     "career_page_url": f"https://jobs.lever.co/{company_slug}",
                     "ats_provider": "Lever",
+                    "posted_date": posted,
                     "description": j.get("descriptionPlain", "")[:600] or f"Opening for {j.get('text')} at {company_slug.title()}",
                     "role_type": cats.get("commitment", "Full-Time"),
                     "status": "Wishlist"
@@ -217,6 +223,7 @@ def fetch_naukri_jobs(role_keyword, location="Bengaluru", max_results=20):
                 "job_url": apply_url,
                 "career_page_url": apply_url,
                 "ats_provider": "Naukri",
+                "posted_date": j.get("footerPlaceholderLabel", ""),
                 "description": j.get("jobDescription", "")[:600] if j.get("jobDescription") else f"Opening for {j.get('title')} at {j.get('companyName')}.",
                 "skills": skills,
                 "role_type": "Full-Time",
@@ -412,12 +419,8 @@ def mcp_search_live_jobs(role_keyword="software engineer", location="", company=
             loc_aliases.update(["germany", "deutschland", "berlin", "munich", "münchen", "frankfurt", "hamburg", "stuttgart", "cologne", "köln", "düsseldorf", "leipzig", "dresden", "karlsruhe", "heidelberg", "aachen", "bonn", "essen", "nuremberg", "nürnberg"])
 
     def _loc_matches(job_loc):
-        jl = job_loc.lower()
-        if not location or location.lower() == 'any':
-            return True
-        if "remote" in jl or "work from home" in jl or "wfh" in jl:
-            return True
-        return any(alias in jl or jl in alias for alias in loc_aliases)
+        from ai.cv_tailor import location_matches
+        return location_matches(job_loc, location)
 
     def _fetch_single_company(comp):
         if _is_slug_failing(comp):

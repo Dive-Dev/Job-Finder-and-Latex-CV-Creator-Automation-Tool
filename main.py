@@ -206,10 +206,10 @@ def interactive_cli():
         sys.exit(0)
 
 def launch_web_server():
-    from app import app
+    from app import run_server
     port = int(os.getenv("PORT", 5000))
     print(f"\n🚀 Launching Web Dashboard on http://localhost:{port} ...")
-    app.run(host="0.0.0.0", port=port, debug=False)
+    run_server(port=port)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Job Finder and LaTeX CV Creator Automation")
@@ -220,8 +220,8 @@ if __name__ == "__main__":
     load_default_profile()
 
     if args.ui:
-        from app import app
+        from app import run_server
         print(f"🚀 Launching Web Dashboard on http://localhost:{args.port} ...")
-        app.run(host="0.0.0.0", port=args.port, debug=False)
+        run_server(port=args.port)
     else:
         interactive_cli()

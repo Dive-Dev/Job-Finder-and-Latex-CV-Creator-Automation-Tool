@@ -14,6 +14,7 @@ import {
 import { api } from './api'
 import Sidebar from './components/Sidebar'
 import TopBar from './components/TopBar'
+import DashboardTab from './components/DashboardTab'
 import AgentTab from './components/AgentTab'
 import BrowserAgentTab from './components/BrowserAgentTab'
 import DiscoveryTab from './components/DiscoveryTab'
@@ -31,6 +32,7 @@ import NewJobModal from './components/NewJobModal'
 import OutreachModal from './components/OutreachModal'
 
 const VALID_TABS = [
+  'dashboard',
   'agent',
   'browser',
   'pipeline',
@@ -248,6 +250,14 @@ export default function App() {
             </Flex>
           ) : (
             <>
+              {activeTab === 'dashboard' && (
+                <DashboardTab
+                  jobs={jobs}
+                  profile={profile}
+                  onNavigateTab={setActiveTab}
+                />
+              )}
+
               {activeTab === 'agent' && (
                 <AgentTab
                   onNavigateTab={setActiveTab}

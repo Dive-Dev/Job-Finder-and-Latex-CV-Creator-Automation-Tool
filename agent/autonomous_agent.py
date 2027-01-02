@@ -17,7 +17,7 @@ from scraper.linkedin_scraper import scrape_linkedin_jobs
 from scraper.google_scraper import search_jobs_google
 from scraper.mcp_scraper import mcp_search_jobs
 from scraper.recruiter_finder import search_company_contacts
-from ai.cv_tailor import calculate_ats_match, tailor_bullet_points, is_job_eligible_for_profile
+from ai.cv_tailor import calculate_ats_match, tailor_bullet_points, is_job_eligible_for_profile, parse_posted_timestamp
 from ai.referral_generator import generate_personalized_referral_outreach
 from latex.cv_generator import generate_latex_cv, OUTPUT_DIR
 
@@ -286,23 +286,31 @@ class AutonomousJobAgent:
             self._handle_stop()
             return
 
-        # B. Complement with LinkedIn guest API
-        if len(collected_jobs) < max_jobs and target_roles:
-            self.log("🌐 Sourcing additional high-signal openings from LinkedIn ecosystem...", level="info")
+        # B. Always complement with LinkedIn guest API (entry-level filtered & sorted by latest)
+        if target_roles:
+            self.log("🌐 Sourcing latest openings from LinkedIn ecosystem...", level="info")
             try:
+                li_cap = max(10, min(max_jobs // 2, 25))
                 li_jobs = scrape_linkedin_jobs(
                     search_url_or_keywords=target_roles,
                     location=location,
-                    max_results=min(max_jobs - len(collected_jobs), 100),
-                    find_company_sites=True
+                    max_results=li_cap,
+                    find_company_sites=False,
+                    experience_range=profile.get("experience_years_range", "")
                 )
+                li_added = 0
                 for j in li_jobs:
                     u = j.get("job_url")
                     if u and u not in seen_urls:
                         seen_urls.add(u)
                         collected_jobs.append(j)
+                        li_added += 1
+                self.log(f"🔗 LinkedIn contributed {li_added} live postings", level="info")
             except Exception as e:
                 self.log(f"Notice: LinkedIn scrape notice: {e}", level="warning")
+
+        # Sort latest posted first before trimming to max_jobs
+        collected_jobs.sort(key=lambda j: parse_posted_timestamp(j.get("posted_date", "")), reverse=True)
 
         # C. Google ATS dork as 3rd source for maximum coverage
         if use_google and len(collected_jobs) < max_jobs and target_roles:
@@ -353,9 +361,9 @@ class AutonomousJobAgent:
             j_title = job.get("title", "Role")
             j_comp = job.get("company", "Company")
 
-            # 1. ATS compatibility score & strict instruction eligibility gate
+            # 1. ATS compatibility score & strict instruction eligibility gate (location + experience + core skills)
             match_data = calculate_ats_match(profile, job)
-            eligible, reason = is_job_eligible_for_profile(profile, job, match_data)
+            eligible, reason = is_job_eligible_for_profile(profile, job, match_data, target_location=location)
             if not eligible:
                 self.log(f"• [SKIPPED] {j_title} @ {j_comp}: {reason}", level="info")
                 return None

@@ -30,7 +30,7 @@ from ai.job_skill import (
 from ai.jd_analyzer import analyze_jd
 from ai.cv_tailor import calculate_ats_match, tailor_bullet_points, generate_cold_outreach, is_job_eligible_for_profile
 from ai.referral_generator import generate_personalized_referral_outreach
-from ai.local_llm import get_llm_config, save_llm_config, detect_local_models, query_llm
+from ai.local_llm import get_llm_config, save_llm_config, detect_local_models, query_llm, ensure_ollama_running
 from agent.autonomous_agent import get_global_agent
 from latex.cv_generator import generate_latex_cv, OUTPUT_DIR
 from latex.cover_letter_generator import generate_cover_letter
@@ -295,18 +295,21 @@ def api_get_stats():
 @app.route('/api/scrape/mcp', methods=['POST'])
 def api_scrape_mcp():
     """
-    High-reliability free scraper powered by Model Context Protocol (MCP).
-    Fetches real, live tech job postings from verified public ATS boards (Greenhouse, Lever, etc.).
-    STRICT DEDUPLICATION: Existing jobs are NEVER added again.
+    High-reliability free scraper powered by Model Context Protocol (MCP) + LinkedIn Guest API.
+    Fetches real, live tech job postings from verified public ATS boards (Greenhouse, Lever, Naukri) and LinkedIn.
+    STRICT DEDUPLICATION & LOCATION/EXPERIENCE FILTERING: Sorted by latest posted first.
     """
     data = request.json or {}
+    profile = get_user_profile() or {}
     role = data.get('roles') or data.get('role') or data.get('query') or 'software engineer'
-    location = data.get('locations') or data.get('location') or ''
+    location = (data.get('locations') or data.get('location') or profile.get('location') or 'Bengaluru, Karnataka, India').strip()
     company = data.get('company', '').strip() or None
     max_results = int(data.get('max_results', 15))
     auto_save = data.get('auto_save', True)
+    include_linkedin = data.get('include_linkedin', not bool(company))
 
     try:
+        from ai.cv_tailor import parse_posted_timestamp
         raw_jobs = mcp_search_jobs(
             role_keyword=role,
             location=location,
@@ -314,9 +317,28 @@ def api_scrape_mcp():
             max_results=max_results
         )
 
-        profile = get_user_profile() or {}
+        # Also pull latest LinkedIn jobs matching the exact location and experience level
+        if include_linkedin:
+            try:
+                li_jobs = scrape_linkedin_jobs(
+                    role,
+                    location=location,
+                    max_results=min(max_results, 20),
+                    find_company_sites=False,
+                    experience_range=profile.get('experience_years_range', '')
+                )
+                seen = {j.get('job_url') for j in raw_jobs if j.get('job_url')}
+                for lj in li_jobs:
+                    if lj.get('job_url') not in seen:
+                        seen.add(lj.get('job_url'))
+                        raw_jobs.append(lj)
+            except Exception as li_err:
+                print(f"[MCP+LinkedIn] LinkedIn complement notice: {li_err}")
+
+        # Sort latest posted first
+        raw_jobs.sort(key=lambda j: parse_posted_timestamp(j.get('posted_date', '')), reverse=True)
+
         processed_jobs = []
-        new_jobs = []
         new_jobs = []
         duplicates_skipped = 0
         ineligible_skipped = 0
@@ -328,7 +350,7 @@ def api_scrape_mcp():
             job['growth_level'] = match.get('growth_level', '')
             job['growth_insights'] = match.get('growth_insights', '')
 
-            eligible, reason = is_job_eligible_for_profile(profile, job, match)
+            eligible, reason = is_job_eligible_for_profile(profile, job, match, target_location=location)
             if not eligible:
                 ineligible_skipped += 1
                 job['is_eligible'] = False
@@ -417,18 +439,21 @@ def api_scrape_linkedin():
 
     try:
         from scraper.linkedin_scraper import parse_linkedin_search_url
+        from ai.cv_tailor import parse_posted_timestamp
         parsed_meta = parse_linkedin_search_url(query_or_url) if (isinstance(query_or_url, str) and query_or_url.startswith('http')) else None
-        
+        profile = get_user_profile() or {}
+
         jobs = scrape_linkedin_jobs(
             query_or_url,
             location=location,
             max_results=max_results,
             find_company_sites=find_company_sites,
-            cookie=cookie
+            cookie=cookie,
+            experience_range=profile.get('experience_years_range', '')
         )
-        
+        jobs.sort(key=lambda j: parse_posted_timestamp(j.get('posted_date', '')), reverse=True)
+
         # Calculate initial match scores & strictly filter duplicates and ineligible roles
-        profile = get_user_profile() or {}
         new_jobs = []
         eligible_jobs = []
         duplicates_skipped = 0
@@ -437,7 +462,7 @@ def api_scrape_linkedin():
         for job in jobs:
             match = calculate_ats_match(profile, job)
             job['match_score'] = match['score']
-            eligible, reason = is_job_eligible_for_profile(profile, job, match)
+            eligible, reason = is_job_eligible_for_profile(profile, job, match, target_location=location)
             if not eligible:
                 ineligible_skipped += 1
                 job['is_eligible'] = False
@@ -1017,6 +1042,79 @@ def api_generate_cover_letter():
     result = generate_cover_letter(profile, job_data=job_data, recipient_info=recipient_info, paragraphs=paragraphs, output_filename=output_filename)
     return jsonify({"success": True, "result": result, "url_validation": url_validation})
 
+
+@app.route('/api/jobs/<job_id>/documents', methods=['GET'])
+def api_get_job_documents(job_id):
+    """Returns generated Resume and Cover Letter filenames and preview URLs for a specific job."""
+    from browser_agent.approval_manager import get_snapshot
+    job = get_job_by_id(job_id)
+    if not job:
+        return jsonify({"success": False, "error": "Job not found"}), 404
+
+    snap = get_snapshot(job_id) or {}
+    company_clean = "".join(c for c in (job.get("company") or "") if c.isalnum()).lower()
+    id_clean = "".join(c for c in str(job_id) if c.isalnum() or c in ("-", "_")).lower()
+
+    resume_pdf = ""
+    resume_tex = ""
+    cover_pdf = ""
+    cover_tex = ""
+
+    for cand in (job.get("pdf_filename"), snap.get("resume_path")):
+        if cand:
+            base = os.path.basename(str(cand))
+            if base.endswith(".pdf") and os.path.exists(os.path.join(OUTPUT_DIR, base)):
+                resume_pdf = base
+                break
+
+    if job.get("latex_filename"):
+        base = os.path.basename(str(job["latex_filename"]))
+        if os.path.exists(os.path.join(OUTPUT_DIR, base)):
+            resume_tex = base
+
+    if snap.get("cover_letter_path"):
+        base = os.path.basename(str(snap["cover_letter_path"]))
+        if os.path.exists(os.path.join(OUTPUT_DIR, base)):
+            if base.endswith(".pdf"):
+                cover_pdf = base
+            else:
+                cover_tex = base
+
+    # Scan output/ for company/job_id matching files if not explicitly linked
+    try:
+        files = sorted(os.listdir(OUTPUT_DIR), key=lambda f: os.path.getmtime(os.path.join(OUTPUT_DIR, f)), reverse=True)
+    except Exception:
+        files = []
+
+    for fname in files:
+        low = fname.lower()
+        matches_job = (id_clean and id_clean in low) or (company_clean and len(company_clean) >= 3 and company_clean in low)
+        if not matches_job:
+            continue
+        if low.startswith("resume_"):
+            if low.endswith(".pdf") and not resume_pdf:
+                resume_pdf = fname
+            elif low.endswith(".tex") and not resume_tex:
+                resume_tex = fname
+        elif low.startswith("coverletter_") or low.startswith("cover_letter_"):
+            if low.endswith(".pdf") and not cover_pdf:
+                cover_pdf = fname
+            elif low.endswith(".tex") and not cover_tex:
+                cover_tex = fname
+
+    return jsonify({
+        "success": True,
+        "job_id": job_id,
+        "resume_pdf": resume_pdf,
+        "resume_tex": resume_tex,
+        "cover_letter_pdf": cover_pdf,
+        "cover_letter_tex": cover_tex,
+        "resume_view_url": f"/api/pdf/view/{resume_pdf}" if resume_pdf else "",
+        "resume_tex_url": f"/api/latex/view/{resume_tex}" if resume_tex else "",
+        "cover_letter_view_url": f"/api/cover-letter/view/{cover_pdf}" if cover_pdf else "",
+        "cover_letter_tex_url": f"/api/cover-letter/view/{cover_tex}" if cover_tex else "",
+    })
+
 @app.route('/api/cover-letter/download/<filename>')
 def api_download_cover_letter(filename):
     safe_filename = os.path.basename(filename)
@@ -1538,6 +1636,10 @@ def api_browser_agent_launch():
                 ctrl.status["activity"] = f"Opening {target_url}..."
                 ctrl.status["query"] = target_url
             page = mgr.new_page()
+            try:
+                page.bring_to_front()
+            except Exception:
+                pass
             nav = ctrl.navigate_with_retry(page, target_url)
             with ctrl.lock:
                 if nav.get("ok"):
@@ -1595,31 +1697,84 @@ def api_browser_agent_fill(job_id):
         dest_url = snap.get("destination_url") or ""
         ctx = mgr.start()
         pages = ctx.pages
-        page = pages[-1] if pages else ctx.new_page()
-        if (not page.url or page.url == "about:blank") and dest_url:
-            page.goto(dest_url, wait_until="domcontentloaded", timeout=25000)
+        non_ui_pages = [
+            p for p in pages
+            if (p.url or "") and p.url != "about:blank" and "127.0.0.1:5000" not in p.url and "localhost:5000" not in p.url
+        ]
+        matched_page = None
+        if dest_url:
+            dest_tail = dest_url.split("?")[0].rstrip("/").split("/")[-1].lower()
+            for p in reversed(non_ui_pages):
+                if dest_tail and dest_tail in (p.url or "").lower():
+                    matched_page = p
+                    break
+        if matched_page is not None:
+            page = matched_page
+        else:
+            page = mgr.new_page()
+            if dest_url:
+                page.goto(dest_url, wait_until="domcontentloaded", timeout=25000)
+                with ctrl.lock:
+                    ctrl.status["connected"] = True
+                    ctrl.status["current_url"] = page.url
+        try:
+            page.bring_to_front()
+        except Exception:
+            pass
+        def _status_cb(msg):
             with ctrl.lock:
-                ctrl.status["connected"] = True
-                ctrl.status["current_url"] = page.url
-        res = fill_approved_form_on_page(page, job_id)
+                ctrl.status["activity"] = msg
+                log = ctrl.status.setdefault("action_log", [])
+                log.append(f"{time.strftime('%H:%M:%S')} — {msg}")
+                if len(log) > 25:
+                    ctrl.status["action_log"] = log[-25:]
+
+        def _stop_cb():
+            ctrl.stop()
+
         with ctrl.lock:
-            ctrl.status["activity"] = f"Prepared {len(res.get('filled_fields', []))} fields (awaiting your Submit click)"
+            ctrl.stop_requested = False
+
+        res = fill_approved_form_on_page(
+            page,
+            job_id,
+            status_cb=_status_cb,
+            stop_cb=_stop_cb,
+            stop_check=lambda: ctrl.stop_requested,
+        )
+        with ctrl.lock:
+            if ctrl.stop_requested:
+                ctrl.status["activity"] = "Stopped by user (Ctrl+X)"
+            elif not res.get("success"):
+                ctrl.status["activity"] = res.get("error") or "Login/verification required"
+            elif res.get("unanswered_questions"):
+                qs = ", ".join(res["unanswered_questions"][:3])
+                ctrl.status["activity"] = f"Filled {len(res.get('filled_fields', []))} fields • Need your input: {qs}"
+            else:
+                ctrl.status["activity"] = f"Prepared {len(res.get('filled_fields', []))} fields (awaiting your Submit click)"
         return res
 
     fut = _get_browser_executor().submit(_fill)
     try:
-        result = fut.result(timeout=120)
+        result = fut.result(timeout=180)
     except Exception as exc:
         return jsonify({"success": False, "error": f"Browser auto-fill timed out or failed: {exc}"}), 504
     return jsonify(result), (200 if result.get("success") else 400)
+
+
+@app.route('/api/browser-agent/learned-answers', methods=['GET'])
+def api_browser_agent_learned_answers():
+    from sheets.local_db import get_learned_answers
+    return jsonify({"success": True, "learned_answers": get_learned_answers()})
 
 
 @app.route('/api/browser-agent/batch-fill', methods=['POST'])
 def api_browser_agent_batch_fill():
     from browser_agent.approval_manager import verify_approval_before_submit, get_snapshot
     from browser_agent.application_assistant import fill_approved_form_on_page
+    from sheets.local_db import get_job_by_id
     data = request.json or {}
-    job_ids = [str(j).strip() for j in (data.get('job_ids') or []) if str(j).strip()][:10]
+    job_ids = [str(j).strip() for j in (data.get('job_ids') or []) if str(j).strip()][:100]
     if not job_ids:
         return jsonify({"success": False, "error": "Select at least one approved job."}), 400
 
@@ -1635,48 +1790,158 @@ def api_browser_agent_batch_fill():
 
     def _batch():
         results = []
-        for jid in job_ids:
+        total = len(job_ids)
+        with ctrl.lock:
+            ctrl.stop_requested = False
+            ctrl.paused = False
+            ctrl.status["connected"] = True
+            ctrl.status["batch_progress"] = {"current": 0, "total": total, "current_job": "", "current_company": "", "completed": 0}
+
+        def _append_log(msg):
+            with ctrl.lock:
+                ctrl.status["activity"] = msg
+                log = ctrl.status.setdefault("action_log", [])
+                log.append(f"{time.strftime('%H:%M:%S')} — {msg}")
+                if len(log) > 40:
+                    ctrl.status["action_log"] = log[-40:]
+
+        for idx, jid in enumerate(job_ids, start=1):
+            while ctrl.paused and not ctrl.stop_requested:
+                _append_log(f"Batch paused at {idx}/{total}...")
+                time.sleep(0.8)
+            if ctrl.stop_requested:
+                _append_log(f"Batch stopped by user at {idx - 1}/{total}")
+                break
+
             snap = get_snapshot(jid) or {}
+            job_rec = get_job_by_id(jid) or {}
+            j_title = job_rec.get("title") or f"Job {jid}"
+            j_comp = job_rec.get("company") or ""
             dest_url = snap.get("destination_url") or ""
+
+            with ctrl.lock:
+                ctrl.status["batch_progress"] = {
+                    "current": idx,
+                    "total": total,
+                    "current_job": j_title,
+                    "current_company": j_comp,
+                    "completed": len(results),
+                }
+            _append_log(f"[{idx}/{total}] Opening {j_title} @ {j_comp}")
+
             page = mgr.new_page()
+            try:
+                page.bring_to_front()
+            except Exception:
+                pass
             if dest_url:
                 try:
                     page.goto(dest_url, wait_until="domcontentloaded", timeout=25000)
                 except Exception as exc:
                     results.append({"job_id": jid, "success": False, "error": str(exc)})
+                    _append_log(f"[{idx}/{total}] Failed to open {j_comp}: {exc}")
                     continue
-            res = fill_approved_form_on_page(page, jid)
+
+            res = fill_approved_form_on_page(
+                page,
+                jid,
+                status_cb=lambda m, i=idx, t=total, c=j_comp: _append_log(f"[{i}/{t}] {c}: {m}"),
+                stop_cb=ctrl.stop,
+                stop_check=lambda: ctrl.stop_requested,
+            )
+            filled_n = len(res.get("filled_fields", []))
             results.append({
                 "job_id": jid,
+                "title": j_title,
+                "company": j_comp,
                 "success": bool(res.get("success")),
-                "filled_count": len(res.get("filled_fields", [])),
+                "filled_count": filled_n,
+                "unanswered_count": len(res.get("unanswered_questions", [])),
                 "page_url": res.get("page_url", ""),
                 "error": res.get("error"),
             })
+            _append_log(f"[{idx}/{total}] {j_comp}: Filled {filled_n} fields (awaiting Submit)")
+
+            # Brief pause between wave of 5 tabs so Chrome stays responsive
+            if idx % 5 == 0 and idx < total and not ctrl.stop_requested:
+                _append_log(f"Wave pause after {idx}/{total} tabs — review open tabs or continue...")
+                time.sleep(1.5)
+
         with ctrl.lock:
-            ctrl.status["connected"] = True
-            ctrl.status["activity"] = f"Batch-filled {sum(1 for r in results if r.get('success'))}/{len(results)} jobs (awaiting your Submit clicks)"
+            ctrl.status["batch_progress"] = {
+                "current": len(results),
+                "total": total,
+                "current_job": "Complete" if not ctrl.stop_requested else "Stopped",
+                "current_company": "",
+                "completed": len(results),
+            }
+            ctrl.status["activity"] = f"Batch-filled {sum(1 for r in results if r.get('success'))}/{total} jobs (awaiting your Submit clicks)"
         return {"success": True, "results": results, "submitted": False}
 
     fut = _get_browser_executor().submit(_batch)
+    if len(job_ids) > 5:
+        return jsonify({
+            "success": True,
+            "async": True,
+            "queued": len(job_ids),
+            "message": f"Queued {len(job_ids)} jobs in waves of 5 tabs. Watch live progress in Dashboard or Chrome Extension.",
+            "submitted": False,
+        }), 202
+
     try:
-        out = fut.result(timeout=180)
+        out = fut.result(timeout=240)
     except Exception as exc:
         return jsonify({"success": False, "error": f"Batch auto-fill timed out or failed: {exc}"}), 504
     return jsonify(out), 200
 
-if __name__ == '__main__':
-    port = int(os.getenv("PORT", 5000))
+def run_server(port=None):
+    port = int(port or os.getenv("PORT", 5000))
     use_dev = os.getenv("FLASK_ENV", "").lower() == "development" or os.getenv("FLASK_DEBUG", "0") == "1"
+
+    def _auto_open_chromium_on_startup():
+        import threading
+        import time
+
+        if os.getenv("AUTO_OPEN_CHROMIUM", "true").lower() == "false":
+            return
+        if use_dev and os.environ.get("WERKZEUG_RUN_MAIN") != "true":
+            return
+
+        def _boot():
+            time.sleep(1.5)
+            try:
+                mgr = _get_browser_manager()
+                ctrl = _get_browser_controller()
+                if mgr.is_playwright_available():
+                    def _start_ui():
+                        ctx = mgr.start()
+                        with ctrl.lock:
+                            ctrl.status["connected"] = True
+                            ctrl.status["activity"] = f"Viewing http://127.0.0.1:{port}/#/browser"
+                        return len(ctx.pages)
+                    _get_browser_executor().submit(_start_ui)
+            except Exception as exc:
+                print(f"Chromium auto-launch notice: {exc}")
+
+        threading.Thread(target=_boot, daemon=True).start()
+
+    _auto_open_chromium_on_startup()
+    import threading as _threading
+    _threading.Thread(target=ensure_ollama_running, kwargs={"wait_seconds": 8}, daemon=True).start()
+    host = os.getenv("HOST", "127.0.0.1")
     if not use_dev:
         try:
             from waitress import serve
-            print(f"🚀 Serving JobPulse AI with Waitress WSGI (Multi-Threaded Production Server, 12 workers) on http://0.0.0.0:{port}")
-            serve(app, host='0.0.0.0', port=port, threads=12, channel_timeout=120)
+            print(f"🚀 Serving JobPulse AI locally on http://{host}:{port} (Waitress WSGI, 12 workers)")
+            serve(app, host=host, port=port, threads=12, channel_timeout=120)
         except Exception as e:
             print(f"⚠️ Waitress launch notice: {e}, falling back to Flask threaded server...")
-            app.run(host='0.0.0.0', port=port, threaded=True)
+            app.run(host=host, port=port, threaded=True)
     else:
-        print(f"Starting Job Finder & CV Creator Dashboard in debug mode on http://localhost:{port}")
-        app.run(host='0.0.0.0', port=port, debug=True)
+        print(f"Starting Job Finder & CV Creator Dashboard in debug mode on http://{host}:{port}")
+        app.run(host=host, port=port, debug=True)
+
+
+if __name__ == '__main__':
+    run_server()
 

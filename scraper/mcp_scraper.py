@@ -92,4 +92,4 @@ def mcp_scrape_company_openings(company_name, role_keywords="", location="", max
                 continue
         filtered.append(j)
 
-    return (filtered or jobs)[:max_results]
+    return filtered[:max_results]

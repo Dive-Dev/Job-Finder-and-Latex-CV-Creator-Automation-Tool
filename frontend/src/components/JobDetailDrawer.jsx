@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   Drawer,
   DrawerOverlay,
@@ -18,6 +18,12 @@ import {
   Tag,
   Flex,
   Select,
+  Modal,
+  ModalOverlay,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalCloseButton,
 } from '@chakra-ui/react'
 import {
   FiExternalLink,
@@ -26,7 +32,9 @@ import {
   FiAward,
   FiUsers,
   FiCheckCircle,
+  FiEye,
 } from 'react-icons/fi'
+import { api } from '../api'
 
 export default function JobDetailDrawer({
   isOpen,
@@ -38,6 +46,28 @@ export default function JobDetailDrawer({
   onSelectPrep,
   onFindHr,
 }) {
+  const [docs, setDocs] = useState(null)
+  const [previewDoc, setPreviewDoc] = useState(null)
+
+  useEffect(() => {
+    if (isOpen && job?.id) {
+      api.getJobDocuments(job.id).then((res) => setDocs(res)).catch(() => setDocs(null))
+    } else {
+      setDocs(null)
+    }
+  }, [isOpen, job?.id])
+
+  const handleOpenTextPreview = async (type, filename) => {
+    try {
+      const res = type === 'resume' ? await api.viewLatexFile(filename) : await api.viewCoverLetterFile(filename)
+      if (res?.success) {
+        setPreviewDoc({ title: filename, content: res.content || '' })
+      }
+    } catch (e) {
+      console.warn(e)
+    }
+  }
+
   if (!job) return null
 
   const score = job.match_score || 75
@@ -199,6 +229,38 @@ export default function JobDetailDrawer({
               </Box>
             </Box>
 
+            {/* Generated Documents (Resume & Cover Letter) */}
+            <Box p={3.5} className="arcade-card" bg="white" border="1px solid" borderColor="gray.200">
+              <Text fontSize="xs" fontWeight="600" color="#374151" mb={2}>
+                Generated Resume &amp; Cover Letter
+              </Text>
+              <HStack spacing={2} wrap="wrap">
+                {docs?.resume_pdf ? (
+                  <Button as="a" href={docs.resume_view_url} target="_blank" size="xs" bg="#2563EB" color="white" _hover={{ bg: '#1D4ED8' }} leftIcon={<FiEye />}>
+                    View Resume PDF
+                  </Button>
+                ) : docs?.resume_tex ? (
+                  <Button size="xs" variant="outline" leftIcon={<FiEye />} onClick={() => handleOpenTextPreview('resume', docs.resume_tex)}>
+                    View Resume (.tex)
+                  </Button>
+                ) : (
+                  <Text fontSize="xs" color="#4B5563">No resume generated yet</Text>
+                )}
+
+                {docs?.cover_letter_pdf ? (
+                  <Button as="a" href={docs.cover_letter_view_url} target="_blank" size="xs" bg="#2563EB" color="white" _hover={{ bg: '#1D4ED8' }} leftIcon={<FiEye />}>
+                    View Cover Letter PDF
+                  </Button>
+                ) : docs?.cover_letter_tex ? (
+                  <Button size="xs" variant="outline" leftIcon={<FiEye />} onClick={() => handleOpenTextPreview('cover', docs.cover_letter_tex)}>
+                    View Cover Letter (.tex)
+                  </Button>
+                ) : (
+                  <Text fontSize="xs" color="#4B5563">• No cover letter generated yet</Text>
+                )}
+              </HStack>
+            </Box>
+
             {/* Studio Shortcuts */}
             <Box pt={1}>
               <Text fontSize="xs" color="#374151" mb={2}>
@@ -288,6 +350,19 @@ export default function JobDetailDrawer({
           </Flex>
         </DrawerFooter>
       </DrawerContent>
+
+      <Modal isOpen={Boolean(previewDoc)} onClose={() => setPreviewDoc(null)} size="xl">
+        <ModalOverlay />
+        <ModalContent bg="white">
+          <ModalHeader fontSize="sm" color="#111827">{previewDoc?.title}</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody pb={5}>
+            <Box as="pre" p={3} bg="#FAFAFA" border="1px solid #E5E7EB" borderRadius="md" fontSize="xs" maxH="65vh" overflowY="auto" whiteSpace="pre-wrap" color="#111827">
+              {previewDoc?.content}
+            </Box>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </Drawer>
   )
 }

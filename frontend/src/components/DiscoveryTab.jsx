@@ -58,12 +58,14 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
   const defaultRoles = userProfile?.target_roles?.length
     ? (Array.isArray(userProfile.target_roles) ? userProfile.target_roles.join(', ') : userProfile.target_roles)
     : (userProfile?.title || 'Software Engineer, Python Developer')
-  const defaultLoc = userProfile?.location || 'Bengaluru, India'
+  const defaultLoc = userProfile?.location || 'Bengaluru, Karnataka, India'
 
   const [mcpRole, setMcpRole] = useState(defaultRoles)
-  const [mcpLocation, setMcpLocation] = useState('')
+  const [locationScope, setLocationScope] = useState('city') // 'city' | 'country'
+  const [mcpLocation, setMcpLocation] = useState(defaultLoc)
   const [mcpCompany, setMcpCompany] = useState('')
   const [mcpMax, setMcpMax] = useState('15')
+  const [includeLinkedIn, setIncludeLinkedIn] = useState(true)
   const [loadingMcp, setLoadingMcp] = useState(false)
 
   // Direct MCP URL Scraper state
@@ -98,11 +100,13 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
     e.preventDefault()
     setLoadingMcp(true)
     try {
+      const effectiveLocation = locationScope === 'country' ? 'India' : (mcpLocation.trim() || 'Bengaluru, Karnataka, India')
       const res = await api.scrapeMcp({
         role: mcpRole,
-        location: mcpLocation,
+        location: effectiveLocation,
         company: mcpCompany.trim() || undefined,
         max_results: parseInt(mcpMax),
+        include_linkedin: includeLinkedIn,
         auto_save: true,
       })
 
@@ -226,9 +230,9 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
             <Box
               p={2.5}
               bg="rgba(37, 99, 235, 0.08)"
-              border="1px solid" borderColor="gray.200"
+              border="1px solid" borderColor="var(--arcade-border-color, #E5E7EB)"
               boxShadow="xs"
-              color="#374151"
+              color="var(--arcade-text-main, #111827)"
             >
               <FiZap size={22} />
             </Box>
@@ -329,19 +333,42 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
               </Grid>
 
               <Flex gap={3} direction={{ base: 'column', md: 'row' }} align={{ base: 'stretch', md: 'flex-end' }}>
+                <FormControl maxW={{ base: 'full', md: '190px' }}>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    LOCATION SCOPE
+                  </FormLabel>
+                  <Select
+                    size="sm"
+                    value={locationScope}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setLocationScope(val)
+                      if (val === 'country') setMcpLocation('India')
+                      else if (mcpLocation === 'India' || !mcpLocation.trim()) setMcpLocation('Bengaluru, Karnataka, India')
+                    }}
+                  >
+                    <option value="city">Specific City / Place</option>
+                    <option value="country">Country-wide (India)</option>
+                  </Select>
+                </FormControl>
+
                 <FormControl flex={2}>
                   <FormLabel fontSize="xs" color="#374151" mb={1}>
-                    LOCATION (OPTIONAL)
+                    {locationScope === 'country' ? 'COUNTRY' : 'SPECIFIC CITY / PLACE'}
                   </FormLabel>
                   <Input
                     size="sm"
                     value={mcpLocation}
-                    onChange={(e) => setMcpLocation(e.target.value)}
-                    placeholder="Any city, state, or place (e.g. Kochi, Kerala | Pune, Maharashtra | Munich, Bavaria | Berlin)"
+                    onChange={(e) => {
+                      setMcpLocation(e.target.value)
+                      if (e.target.value.trim().toLowerCase() === 'india') setLocationScope('country')
+                      else setLocationScope('city')
+                    }}
+                    placeholder="e.g. Bengaluru, Karnataka, India"
                     _focus={{ borderColor: '#2563EB', boxShadow: '2px 2px 0px #374151' }}
                   />
                   <HStack spacing={1.5} mt={1.5} wrap="wrap">
-                    {['Bengaluru, India', 'Hyderabad, India', 'Berlin, Germany', 'Munich, Germany', 'Germany', 'Remote'].map((loc) => (
+                    {['Bengaluru, Karnataka, India', 'Hyderabad, India', 'Pune, India', 'Mumbai, India', 'Delhi NCR, India', 'Chennai, India', 'India', 'Remote, India'].map((loc) => (
                       <Badge
                         key={loc}
                         cursor="pointer"
@@ -349,14 +376,31 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
                         px={1.5}
                         py={0.5}
                         bg={mcpLocation === loc ? '#2563EB' : 'rgba(37, 99, 235, 0.08)'}
-                        color="#111827"
+                        color={mcpLocation === loc ? '#FFFFFF' : '#111827'}
                         border="1px solid rgba(37, 99, 235, 0.08)"
-                        onClick={() => setMcpLocation(loc)}
+                        onClick={() => {
+                          setMcpLocation(loc)
+                          setLocationScope(loc === 'India' ? 'country' : 'city')
+                        }}
                       >
                         {loc}
                       </Badge>
                     ))}
                   </HStack>
+                </FormControl>
+
+                <FormControl maxW={{ base: 'full', md: '160px' }}>
+                  <FormLabel fontSize="xs" color="#374151" mb={1}>
+                    LINKEDIN + ATS
+                  </FormLabel>
+                  <Checkbox
+                    size="sm"
+                    isChecked={includeLinkedIn}
+                    onChange={(e) => setIncludeLinkedIn(e.target.checked)}
+                    colorScheme="blue"
+                  >
+                    <Text fontSize="xs">Include LinkedIn</Text>
+                  </Checkbox>
                 </FormControl>
 
                 <FormControl maxW={{ base: 'full', md: '140px' }}>
@@ -747,7 +791,14 @@ export default function DiscoveryTab({ userProfile, refreshJobs, onSelectJobForC
                           </Box>
                         </Td>
                         <Td borderColor="rgba(37, 99, 235, 0.08)">
-                          <Text fontWeight="700" color="#111827">{j.title}</Text>
+                          <VStack align="start" spacing={0.5}>
+                            <Text fontWeight="700" color="#111827">{j.title}</Text>
+                            {j.posted_date && (
+                              <Text fontSize="2xs" color="#2563EB" fontWeight="600">
+                                📅 Posted: {j.posted_date}
+                              </Text>
+                            )}
+                          </VStack>
                         </Td>
                         <Td borderColor="rgba(37, 99, 235, 0.08)">
                           <Text fontSize="xs" color="#374151">{j.company}</Text>

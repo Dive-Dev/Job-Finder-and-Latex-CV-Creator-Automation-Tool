@@ -27,11 +27,19 @@ def inspect_page_gate(url="", page_text="", title=""):
             }
 
     url_low = (url or "").lower()
-    if any(k in url_low for k in ("/login", "/signin", "/authwall", "/checkpoint")):
+    if any(k in url_low for k in ("/login", "/signin", "/authwall", "/checkpoint", "login.ibm.com", "/oidc/", "/oauth2/", "/sso/", "authorize?")):
         return {
             "blocked": True,
             "gate_type": "login_required",
-            "action_required": "Session not authenticated. Please log in manually in the visible browser window, then click Resume.",
+            "action_required": "Session not authenticated. Please log in manually in the visible Chrome window; auto-fill will resume automatically once signed in.",
+        }
+
+    title_low = (title or "").lower()
+    if any(k in title_low for k in ("login.", "ibmid", "sign in", "log in", "authenticate")):
+        return {
+            "blocked": True,
+            "gate_type": "login_required",
+            "action_required": "Login required on this platform. Please sign in manually in the visible Chrome window; auto-fill will resume automatically.",
         }
 
     for pat in AUTH_WALL_PATTERNS:

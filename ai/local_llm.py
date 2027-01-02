@@ -1,8 +1,12 @@
 import os
 import json
 import time
+import shutil
+import subprocess
 import requests
 from dotenv import load_dotenv
+
+_last_ollama_start_attempt = 0.0
 
 load_dotenv()
 
@@ -51,6 +55,70 @@ def save_llm_config(cfg_updates):
         print(f"Error saving local LLM config: {e}")
     return current
 
+def ensure_ollama_running(wait_seconds=6):
+    """
+    Ensures the local Ollama API server is running on localhost:11434.
+    If not reachable, launches `ollama serve` in the background and waits briefly for it to come up.
+    """
+    global _last_ollama_start_attempt
+    config = get_llm_config()
+    ollama_base = config.get("ollama_url", "http://localhost:11434").rstrip('/')
+    try:
+        r = requests.get(f"{ollama_base}/api/tags", timeout=1.0)
+        if r.status_code == 200:
+            return True
+    except Exception:
+        pass
+
+    now = time.time()
+    if now - _last_ollama_start_attempt < 15:
+        return False
+    _last_ollama_start_attempt = now
+
+    ollama_bin = shutil.which("ollama")
+    if not ollama_bin and os.name == "nt":
+        candidates = [
+            os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe"),
+            os.path.expandvars(r"%ProgramFiles%\Ollama\ollama.exe"),
+        ]
+        for c in candidates:
+            if c and os.path.exists(c):
+                ollama_bin = c
+                break
+
+    if not ollama_bin:
+        return False
+
+    try:
+        popen_kwargs = {
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+            "stdin": subprocess.DEVNULL,
+        }
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = (
+                getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+                | getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
+            )
+        else:
+            popen_kwargs["start_new_session"] = True
+        subprocess.Popen([ollama_bin, "serve"], **popen_kwargs)
+    except Exception as e:
+        print(f"[Ollama] Auto-start notice: {e}")
+        return False
+
+    deadline = time.time() + max(1, wait_seconds)
+    while time.time() < deadline:
+        try:
+            r = requests.get(f"{ollama_base}/api/tags", timeout=0.8)
+            if r.status_code == 200:
+                return True
+        except Exception:
+            pass
+        time.sleep(0.4)
+    return False
+
+
 def detect_local_models():
     """
     Auto-detects running local model instances (Ollama, LM Studio / LocalAI / vLLM)
@@ -68,7 +136,7 @@ def detect_local_models():
     # 1. Check Ollama
     try:
         ollama_base = config.get("ollama_url", "http://localhost:11434").rstrip('/')
-        r = requests.get(f"{ollama_base}/api/tags", timeout=0.8)
+        r = requests.get(f"{ollama_base}/api/tags", timeout=1.5)
         if r.status_code == 200:
             data = r.json()
             models = [m.get("name") for m in data.get("models", []) if m.get("name")]

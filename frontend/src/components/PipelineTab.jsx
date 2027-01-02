@@ -232,27 +232,27 @@ export default function PipelineTab({
     <Box>
       {/* 1. Clean Pipeline Metrics */}
       <SimpleGrid columns={{ base: 2, sm: 3, md: 6 }} spacing={3} mb={5}>
-        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+        <Box p={3.5} className="arcade-card">
           <Text fontSize="xs" fontWeight="600" color="#4B5563">Total Jobs</Text>
           <Text fontSize="xl" fontWeight="700" color="gray.900" mt={1}>{metrics.total}</Text>
         </Box>
-        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+        <Box p={3.5} className="arcade-card">
           <Text fontSize="xs" fontWeight="600" color="amber.600">Wishlist</Text>
           <Text fontSize="xl" fontWeight="700" color="gray.900" mt={1}>{metrics.wishlist}</Text>
         </Box>
-        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+        <Box p={3.5} className="arcade-card">
           <Text fontSize="xs" fontWeight="600" color="blue.600">Applied</Text>
           <Text fontSize="xl" fontWeight="700" color="blue.600" mt={1}>{metrics.applied}</Text>
         </Box>
-        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+        <Box p={3.5} className="arcade-card">
           <Text fontSize="xs" fontWeight="600" color="orange.600">Interviewing</Text>
           <Text fontSize="xl" fontWeight="700" color="orange.600" mt={1}>{metrics.interviewing}</Text>
         </Box>
-        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+        <Box p={3.5} className="arcade-card">
           <Text fontSize="xs" fontWeight="600" color="green.600">Offers</Text>
           <Text fontSize="xl" fontWeight="700" color="green.600" mt={1}>{metrics.offer}</Text>
         </Box>
-        <Box p={3.5} bg="white" borderRadius="xl" border="1px solid" borderColor="gray.200" boxShadow="xs">
+        <Box p={3.5} className="arcade-card">
           <Text fontSize="xs" fontWeight="600" color="#4B5563">Rejected</Text>
           <Text fontSize="xl" fontWeight="700" color="#4B5563" mt={1}>{metrics.rejected}</Text>
         </Box>
@@ -714,9 +714,9 @@ export default function PipelineTab({
               align="center"
               px={4}
               py={2.5}
-              bg="#FAFAFA"
+              bg="var(--surface-sub)"
               borderTop="1px solid"
-              borderColor="#E5E7EB"
+              borderColor="var(--arcade-border-color)"
               flexWrap="wrap"
               gap={2}
             >

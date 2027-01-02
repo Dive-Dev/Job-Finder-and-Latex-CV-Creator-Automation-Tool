@@ -1195,6 +1195,53 @@ def save_user_profile(profile_dict, user_id='default'):
 
     return True
 
+
+_SENSITIVE_LEARN_RE = re.compile(r'password|passcode|otp|pin|cvv|ssn|credit|card|secret|token', re.I)
+
+
+def save_learned_answer(label, value, user_id='default'):
+    """
+    Persists a non-sensitive user-entered form answer into user_profile.learned_answers
+    so future applications can auto-fill the same question automatically.
+    """
+    clean_label = re.sub(r'[\*\:\n\r]+', ' ', str(label or '')).strip().lower()
+    clean_label = re.sub(r'\s+', ' ', clean_label)[:120]
+    clean_val = str(value or '').strip()
+    if not clean_label or not clean_val or len(clean_val) > 800:
+        return False
+    if _SENSITIVE_LEARN_RE.search(clean_label):
+        return False
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT profile_data FROM user_profile WHERE id = ?", (user_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return False
+    try:
+        profile = json.loads(row[0]) if row[0] else {}
+    except Exception:
+        profile = {}
+    learned = profile.get("learned_answers")
+    if not isinstance(learned, dict):
+        learned = {}
+    learned[clean_label] = clean_val
+    profile["learned_answers"] = learned
+    cursor.execute(
+        "UPDATE user_profile SET profile_data = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (json.dumps(profile), user_id),
+    )
+    conn.commit()
+    conn.close()
+    return True
+
+
+def get_learned_answers(user_id='default'):
+    profile = get_user_profile(user_id=user_id) or {}
+    learned = profile.get("learned_answers")
+    return learned if isinstance(learned, dict) else {}
+
 def list_user_profiles():
     """Lists all registered candidate profiles in SQLite."""
     conn = get_connection()

@@ -22,6 +22,8 @@ class BrowserController:
             "platform": "",
             "query": "",
             "activity": "Idle",
+            "action_log": [],
+            "batch_progress": None,
             "jobs_discovered": 0,
             "jobs_analyzed": 0,
             "jobs_shortlisted": 0,

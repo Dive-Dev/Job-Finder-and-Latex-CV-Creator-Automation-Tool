@@ -260,17 +260,17 @@ export default function SettingsTab() {
 
           {trainingProfile && (
             <SimpleGrid columns={{ base: 1, sm: 3 }} spacing={3} mb={4}>
-              <Box p={3} bg="gray.50" border="1px solid rgba(37, 99, 235, 0.08)">
+              <Box p={3} bg="var(--surface-sub)" border="1px solid var(--arcade-border-color)" borderRadius="lg">
                 <Text fontSize="xs" color="#4B5563">LAST TRAINED</Text>
                 <Text fontSize="xs" fontWeight="700" color="#111827">{trainingProfile.last_trained_at || 'Never'}</Text>
               </Box>
-              <Box p={3} bg="gray.50" border="1px solid rgba(37, 99, 235, 0.08)">
+              <Box p={3} bg="var(--surface-sub)" border="1px solid var(--arcade-border-color)" borderRadius="lg">
                 <Text fontSize="xs" color="#4B5563">PRE-PROCESSING EFFICIENCY</Text>
                 <Text fontSize="xs" color="#374151">
                   {Math.round((trainingProfile.preprocessing_metrics?.clean_text_efficiency || 0.95) * 100)}% CLEAN
                 </Text>
               </Box>
-              <Box p={3} bg="gray.50" border="1px solid rgba(37, 99, 235, 0.08)">
+              <Box p={3} bg="var(--surface-sub)" border="1px solid var(--arcade-border-color)" borderRadius="lg">
                 <Text fontSize="xs" color="#4B5563">STAR OPTIMIZATION</Text>
                 <Text fontSize="xs" color="#374151">
                   {Math.round((trainingProfile.postprocessing_metrics?.star_bullet_optimization_score || 0.9) * 100)}% FIDELITY

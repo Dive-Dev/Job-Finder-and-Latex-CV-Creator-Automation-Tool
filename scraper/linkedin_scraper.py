@@ -137,7 +137,7 @@ def parse_linkedin_search_url(url):
         'raw_params': {k: v[0] for k, v in params.items()}
     }
 
-def scrape_linkedin_jobs(search_url_or_keywords, location="", max_results=15, find_company_sites=True, cookie=None):
+def scrape_linkedin_jobs(search_url_or_keywords, location="", max_results=15, find_company_sites=True, cookie=None, experience_range=""):
     """
     Scrapes LinkedIn jobs using either an authenticated/public search URL or keywords + location.
     Optimized for multi-role searches, authenticated filters, and Bengaluru, Karnataka, India.
@@ -213,6 +213,15 @@ def scrape_linkedin_jobs(search_url_or_keywords, location="", max_results=15, fi
         if initial_job_to_add.get('job_url'):
             seen_urls.add(initial_job_to_add['job_url'])
 
+    # Auto-apply Entry-Level / Internship filter (f_E=1,2) for 0-2 years candidates
+    exp_low = (experience_range or "").lower()
+    if ("0-2" in exp_low or "0–2" in exp_low or "entry" in exp_low or "junior" in exp_low) and "f_E" not in extra_params:
+        extra_params["f_E"] = "1,2"
+
+    # Sort by most recent (DD) by default so latest posted jobs appear first
+    if "sortBy" not in extra_params:
+        extra_params["sortBy"] = "DD"
+
     base_api = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
     batch_size = 25
     # Compute how many pagination pages we need (each page = 25 results)
@@ -266,7 +275,14 @@ def scrape_linkedin_jobs(search_url_or_keywords, location="", max_results=15, fi
                     company = company_elem.get_text(strip=True) if company_elem else ""
                     company_url = company_elem.get('href', '').split('?')[0] if (company_elem and company_elem.name == 'a') else ""
                     loc = location_elem.get_text(strip=True) if location_elem else ""
-                    posted_date = date_elem.get_text(strip=True) if date_elem else ""
+                    posted_rel = date_elem.get_text(strip=True) if date_elem else ""
+                    posted_dt = date_elem.get('datetime', '') if date_elem else ""
+                    posted_date = f"{posted_rel} ({posted_dt})" if (posted_rel and posted_dt and posted_dt not in posted_rel) else (posted_rel or posted_dt)
+
+                    if loc_clean:
+                        from ai.cv_tailor import location_matches
+                        if not location_matches(loc, loc_clean):
+                            continue
                     
                     job_url = ""
                     if link_elem and link_elem.get('href'):
@@ -318,14 +334,83 @@ def scrape_linkedin_jobs(search_url_or_keywords, location="", max_results=15, fi
                 
                 start += batch_size
                 pages_fetched += 1
-                # Polite crawl delay between pages
-                time.sleep(random.uniform(0.8, 2.0))
-                
+                time.sleep(random.uniform(0.6, 1.4))
             except Exception as e:
-                print(f"Error scraping LinkedIn batch at start={start}: {e}")
+                print(f"Error scraping LinkedIn jobs: {e}")
                 break
-            
-    return jobs
+
+    # Fallback when LinkedIn Guest API returns 429 or 0 results: query DuckDuckGo HTML for live linkedin.com/jobs/view postings
+    if not jobs and keyword_list:
+        try:
+            from scraper.google_scraper import search_jobs_google
+            for kw in keyword_list[:2]:
+                if len(jobs) >= max_results:
+                    break
+                ddg_q = f'site:linkedin.com/jobs/view "{kw}" "{loc_clean or "India"}"'
+                resp, ok = _session_get_with_retry(
+                    session,
+                    "https://html.duckduckgo.com/html/",
+                    params={"q": ddg_q},
+                    timeout=10,
+                    max_retries=1,
+                )
+                if ok and resp and resp.text:
+                    dsoup = BeautifulSoup(resp.text, "html.parser")
+                    for res_div in dsoup.find_all("div", class_=re.compile(r"result__body|links_main")):
+                        if len(jobs) >= max_results:
+                            break
+                        a_tag = res_div.find("a", class_=re.compile(r"result__a"))
+                        if not a_tag:
+                            continue
+                        href = a_tag.get("href", "")
+                        if "uddg=" in href:
+                            parsed_h = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)
+                            href = parsed_h.get("uddg", [href])[0]
+                        if "linkedin.com/jobs/view" not in href:
+                            continue
+                        clean_url = href.split("?")[0]
+                        if clean_url in seen_urls:
+                            continue
+                        seen_urls.add(clean_url)
+                        raw_title = a_tag.get_text(" ", strip=True)
+                        # Typical LinkedIn title: "Company hiring Role in Location | LinkedIn"
+                        clean_title = re.sub(r'\s*\|\s*LinkedIn.*$', '', raw_title, flags=re.I).strip()
+                        comp_name = "LinkedIn Employer"
+                        role_title = clean_title
+                        m_hiring = re.match(r'^(.+?)\s+hiring\s+(.+?)(?:\s+in\s+(.+))?$', clean_title, flags=re.I)
+                        job_loc_found = loc_clean or "India"
+                        if m_hiring:
+                            comp_name = m_hiring.group(1).strip()
+                            role_title = m_hiring.group(2).strip()
+                            if m_hiring.group(3):
+                                job_loc_found = m_hiring.group(3).strip()
+                        if loc_clean:
+                            from ai.cv_tailor import location_matches
+                            if not location_matches(job_loc_found, loc_clean):
+                                continue
+                        jid_m = re.search(r'-(\d+)(?:\?|$)|/view/(\d+)', clean_url)
+                        jid = (jid_m.group(1) or jid_m.group(2)) if jid_m else str(len(jobs))
+                        jobs.append({
+                            "id": f"li-{jid}",
+                            "title": role_title,
+                            "company": comp_name,
+                            "location": job_loc_found,
+                            "source": "LinkedIn",
+                            "job_url": clean_url,
+                            "company_url": "",
+                            "career_page_url": "",
+                            "ats_provider": "LinkedIn",
+                            "posted_date": "Recent",
+                            "description": res_div.find("a", class_="result__snippet").get_text(" ", strip=True) if res_div.find("a", class_="result__snippet") else "",
+                            "role_type": "Full-Time",
+                            "experience_level": experience_range or "",
+                            "skills": [],
+                            "status": "Wishlist",
+                        })
+        except Exception as ddg_err:
+            print(f"[LinkedIn] Fallback search notice: {ddg_err}")
+
+    return jobs[:max_results]
 
 def scrape_single_linkedin_job(job_url, cookie=None):
     """

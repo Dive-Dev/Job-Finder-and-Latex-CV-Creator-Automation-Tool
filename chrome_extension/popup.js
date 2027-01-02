@@ -1,0 +1,104 @@
+const API_BASE = 'http://127.0.0.1:5000/api';
+
+async function fetchStatus() {
+  const badge = document.getElementById('connBadge');
+  const activityEl = document.getElementById('activityText');
+  const logBox = document.getElementById('logBox');
+
+  try {
+    const [bRes, aRes] = await Promise.all([
+      fetch(`${API_BASE}/browser-agent/status`).then(r => r.json()),
+      fetch(`${API_BASE}/analytics/overview`).then(r => r.json()),
+    ]);
+
+    if (bRes?.success && bRes.status) {
+      const s = bRes.status;
+      badge.textContent = s.connected ? 'Connected' : 'Ready';
+      badge.classList.remove('offline');
+      activityEl.textContent = s.activity || 'Idle';
+
+      const logs = Array.isArray(s.action_log) ? s.action_log.slice(-10) : [];
+      logBox.innerHTML = logs.length
+        ? logs.map(line => {
+            const isWarn = /need your input|error|stopped|login|paused/i.test(line);
+            const color = isWarn ? '#B45309' : '#1F2937';
+            return `<div style="color:${color};padding:2px 0;border-bottom:1px dashed #F3F4F6;">${escapeHtml(line)}</div>`;
+          }).join('')
+        : '<div>No recent actions yet.</div>';
+      logBox.scrollTop = logBox.scrollHeight;
+
+      const bp = s.batch_progress;
+      const batchBox = document.getElementById('batchBox');
+      if (bp && bp.total > 0) {
+        batchBox.style.display = 'block';
+        const pct = Math.round((bp.current / Math.max(1, bp.total)) * 100);
+        document.getElementById('batchText').textContent = `Batch ${bp.current}/${bp.total}: ${bp.current_job || ''}${bp.current_company ? ' @ ' + bp.current_company : ''}`;
+        document.getElementById('batchFill').style.width = `${pct}%`;
+      } else {
+        batchBox.style.display = 'none';
+      }
+    }
+
+    if (aRes?.success && aRes.analytics) {
+      const a = aRes.analytics;
+      document.getElementById('statJobs').textContent = a.total_jobs ?? 0;
+      document.getElementById('statApproved').textContent = a.snapshots_by_state?.USER_APPROVED ?? 0;
+      document.getElementById('statSubmitted').textContent = a.snapshots_by_state?.SUBMISSION_VERIFIED ?? 0;
+    }
+  } catch (err) {
+    badge.textContent = 'Offline';
+    badge.classList.add('offline');
+    activityEl.textContent = 'JobPulse local server not reachable on 127.0.0.1:5000';
+  }
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+async function postAction(endpoint) {
+  try {
+    await fetch(`${API_BASE}${endpoint}`, { method: 'POST' });
+    await fetchStatus();
+  } catch (e) {
+    document.getElementById('msgNote').textContent = 'Failed to reach local server.';
+  }
+}
+
+document.getElementById('btnPause').addEventListener('click', () => postAction('/browser-agent/pause'));
+document.getElementById('btnResume').addEventListener('click', () => postAction('/browser-agent/resume'));
+document.getElementById('btnStop').addEventListener('click', () => postAction('/browser-agent/stop'));
+
+document.getElementById('btnOpenUI').addEventListener('click', () => {
+  chrome.tabs.create({ url: 'http://127.0.0.1:5000/#/browser' });
+});
+
+document.getElementById('btnSendTab').addEventListener('click', async () => {
+  const note = document.getElementById('msgNote');
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.url || !tab.url.startsWith('http')) {
+      note.textContent = 'Open a valid job posting URL first.';
+      return;
+    }
+    note.textContent = 'Sending URL to JobPulse...';
+    const res = await fetch(`${API_BASE}/scrape/mcp-url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: tab.url }),
+    }).then(r => r.json());
+    if (res?.success) {
+      note.textContent = `Extracted: ${res.title || 'Job Posting'}`;
+    } else {
+      note.textContent = res?.error || 'Could not parse job URL.';
+    }
+  } catch (e) {
+    note.textContent = 'Error sending tab to JobPulse.';
+  }
+});
+
+fetchStatus();
+setInterval(fetchStatus, 1500);

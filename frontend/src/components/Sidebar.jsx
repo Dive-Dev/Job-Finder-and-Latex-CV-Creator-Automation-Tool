@@ -1,4 +1,4 @@
-﻿import React from 'react'
+import React from 'react'
 import {
   Box,
   Flex,
@@ -39,6 +39,12 @@ import {
 } from 'react-icons/fi'
 
 export const navWorkspaces = [
+  {
+    group: 'Overview',
+    items: [
+      { id: 'dashboard', label: 'Progress Dashboard', icon: FiCpu, isNew: true },
+    ]
+  },
   {
     group: 'Automation',
     items: [
@@ -87,13 +93,18 @@ export default function Sidebar({
   }
 
   // Color mode dynamic values
-  const sidebarBg = useColorModeValue('#FFFFFF', 'rgba(10, 13, 20, 0.98)')
-  const sidebarBorder = useColorModeValue('rgba(37, 99, 235, 0.08)', 'rgba(37, 99, 235, 0.08)')
+  const sidebarBg = useColorModeValue('#FFFFFF', '#0B0F19')
+  const sidebarBorder = useColorModeValue('#E5E7EB', '#1F2937')
+  const activeNavBg = useColorModeValue('blue.50', 'rgba(37, 99, 235, 0.18)')
+  const activeNavBorder = useColorModeValue('blue.200', 'rgba(37, 99, 235, 0.45)')
+  const activeNavColor = useColorModeValue('blue.700', '#93C5FD')
   const inactiveNavBg = useColorModeValue('rgba(37, 99, 235, 0.08)', 'rgba(16, 20, 38, 0.6)')
-  const inactiveNavColor = useColorModeValue('#2D3748', 'gray.300')
-  const inactiveNavBorder = useColorModeValue('rgba(37, 99, 235, 0.08)', 'rgba(37, 99, 235, 0.08)')
-  const groupTextColor = useColorModeValue('#2563EB', '#374151')
-  const logoHeadingColor = useColorModeValue('#0E121E', '#111827')
+  const inactiveNavColor = useColorModeValue('gray.700', '#CBD5E1')
+  const inactiveNavHoverBg = useColorModeValue('gray.50', '#111827')
+  const inactiveNavHoverColor = useColorModeValue('gray.900', '#F8FAFC')
+  const inactiveNavBorder = useColorModeValue('rgba(37, 99, 235, 0.08)', '#1F2937')
+  const groupTextColor = useColorModeValue('#2563EB', '#94A3B8')
+  const logoHeadingColor = useColorModeValue('#111827', '#F8FAFC')
 
   // Sidebar content markup shared between desktop sidebar & mobile drawer
   const renderNavContent = (collapsed = false) => (
@@ -141,21 +152,21 @@ export default function Sidebar({
                     px={collapsed ? 2 : 3}
                     py={2}
                     borderRadius="lg"
-                    bg={isActive ? 'blue.50' : 'transparent'}
+                    bg={isActive ? activeNavBg : 'transparent'}
                     border="1px solid"
-                    borderColor={isActive ? 'blue.200' : 'transparent'}
-                    color={isActive ? 'blue.700' : 'gray.700'}
+                    borderColor={isActive ? activeNavBorder : 'transparent'}
+                    color={isActive ? activeNavColor : inactiveNavColor}
                     cursor="pointer"
                     transition="all 0.15s ease"
                     _hover={{
-                      bg: isActive ? 'blue.50' : 'gray.50',
-                      color: isActive ? 'blue.700' : 'gray.900',
+                      bg: isActive ? activeNavBg : inactiveNavHoverBg,
+                      color: isActive ? activeNavColor : inactiveNavHoverColor,
                     }}
                   >
                   <HStack spacing={collapsed ? 0 : 3} justify={collapsed ? 'center' : 'flex-start'} w="full">
                     <Box
                       fontSize={collapsed ? 'lg' : 'md'}
-                      color={isActive ? 'blue.600' : 'gray.500'}
+                      color={isActive ? activeNavColor : inactiveNavColor}
                     >
                       <IconComponent />
                     </Box>
@@ -163,7 +174,7 @@ export default function Sidebar({
                       <Text
                         fontSize="sm"
                         fontWeight={isActive ? '600' : '500'}
-                        color={isActive ? 'blue.700' : 'gray.700'}
+                        color={isActive ? activeNavColor : inactiveNavColor}
                         isTruncated
                       >
                         {item.label}
@@ -265,10 +276,10 @@ export default function Sidebar({
                 JP
               </Flex>
               <Box>
-                <Heading size="xs" color="gray.900" fontWeight="700">
+                <Heading size="xs" color={logoHeadingColor} fontWeight="700">
                   JobPulse AI
                 </Heading>
-                <Text fontSize="xs" color="#4B5563">
+                <Text fontSize="xs" color={groupTextColor}>
                   Career Automation
                 </Text>
               </Box>

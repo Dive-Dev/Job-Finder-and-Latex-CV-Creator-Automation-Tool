@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "JobPulse AI — Live Progress & Companion",
+  "version": "1.0.0",
+  "description": "Local-only live progress monitor and quick controls for JobPulse AI (connects strictly to http://127.0.0.1:5000).",
+  "permissions": ["activeTab"],
+  "host_permissions": ["http://127.0.0.1:5000/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "JobPulse AI Live Progress"
+  }
+}

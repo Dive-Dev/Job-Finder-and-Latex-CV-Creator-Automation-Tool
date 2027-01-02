@@ -270,9 +270,9 @@ export default function CompanyIntelTab({ onNavigateToCoverLetter, onFindHrForCo
               {crawling && <Badge className="blink" bg="#2563EB" color="#FFFFFF" fontSize="xs">ACTIVE</Badge>}
             </Flex>
             <Box
-              bg="gray.50"
+              bg="var(--surface-sub)"
               p={3}
-              border="1px solid" borderColor="gray.200"
+              border="1px solid var(--arcade-border-color)"
               minH="200px"
               maxH="300px"
               overflowY="auto"
@@ -310,8 +310,8 @@ export default function CompanyIntelTab({ onNavigateToCoverLetter, onFindHrForCo
                     justify="space-between"
                     align="center"
                     p={2}
-                    bg="gray.50"
-                    border="1px solid rgba(37, 99, 235, 0.08)"
+                    bg="var(--surface-sub)"
+                    border="1px solid var(--arcade-border-color)"
                     cursor="pointer"
                     onClick={() => handleSelectRecent(item.company_name)}
                   >

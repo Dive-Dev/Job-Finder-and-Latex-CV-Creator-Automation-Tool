@@ -73,6 +73,7 @@ def build_verified_kb(profile):
         "relocation": profile.get("relocation", ""),
         "salary_expectation": profile.get("salary_expectation", ""),
         "experience_years_range": str(profile.get("experience_years_range", "")).strip(),
+        "learned_answers": profile.get("learned_answers", {}) if isinstance(profile.get("learned_answers"), dict) else {},
     }
 
 
