@@ -96,10 +96,11 @@ def ensure_ollama_running(wait_seconds=6):
             "stdin": subprocess.DEVNULL,
         }
         if os.name == "nt":
-            popen_kwargs["creationflags"] = (
-                getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-                | getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
-            )
+            popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+            si = subprocess.STARTUPINFO()
+            si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            si.wShowWindow = 0
+            popen_kwargs["startupinfo"] = si
         else:
             popen_kwargs["start_new_session"] = True
         subprocess.Popen([ollama_bin, "serve"], **popen_kwargs)

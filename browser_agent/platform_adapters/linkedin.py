@@ -59,12 +59,12 @@ class LinkedInAdapter(BasePlatformAdapter):
             except Exception:
                 pass
 
-        # Check if clicking Easy Apply triggered a sign-in modal instead of Easy Apply
+        # Check if clicking Easy Apply triggered a full login wall
         try:
             gate = inspect_page_gate(url=page.url or "", title=page.title() or "")
             if gate.get("blocked"):
                 return {"success": False, "gate": gate, "error": gate.get("action_required"), "page_url": page.url, "submitted": False}
-            if page.locator("form.login__form, input#username[name='session_key'], button:has-text('Sign in'):visible").count() > 0 and modal.locator("input[type='file'], button:has-text('Next'), button:has-text('Submit application')").count() == 0:
+            if page.locator("form.login__form, input#username[name='session_key']").count() > 0 and modal.locator("input[type='file'], button:has-text('Next'), button:has-text('Submit application')").count() == 0:
                 return {
                     "success": False,
                     "gate": {"blocked": True, "gate_type": "login_required", "action_required": "Please sign in to LinkedIn in the visible Chrome window, then click Auto-Fill again."},
@@ -114,6 +114,17 @@ class LinkedInAdapter(BasePlatformAdapter):
                 "message": "Easy Apply steps prepared. Review all answers and click 'Submit application' yourself.",
             }
 
+        # 0. Detect if LinkedIn redirected to homepage/feed instead of a job page (usually means not signed in)
+        cur_url = (page.url or "").lower().rstrip("/")
+        if cur_url in ("https://www.linkedin.com", "https://in.linkedin.com", "https://www.linkedin.com/feed"):
+            return {
+                "success": False,
+                "gate": {"blocked": True, "gate_type": "login_required", "action_required": "LinkedIn redirected to home/login. Please sign in to LinkedIn in Chrome, then click Auto-Fill again."},
+                "error": "LinkedIn redirected to home/login. Please sign in to LinkedIn in Chrome, then click Auto-Fill again.",
+                "page_url": page.url,
+                "submitted": False,
+            }
+
         # 3. External Apply button flow (opens company career portal in new tab or current tab)
         ext_btn = page.locator(
             "button.jobs-apply-button:visible, "
@@ -122,14 +133,22 @@ class LinkedInAdapter(BasePlatformAdapter):
             "a[aria-label*='Apply on company website']:visible, "
             "a.apply-button:visible, "
             "button.apply-button:visible, "
-            "a[data-tracking-control-name*='apply']:visible"
+            "a[data-tracking-control-name*='apply']:visible, "
+            "button[data-tracking-control-name*='apply']:visible, "
+            "main button:has-text('Apply'):visible, "
+            "main a:has-text('Apply'):visible"
         ).first
         if ext_btn.count() > 0:
+            ext_href = None
             try:
-                with page.context.expect_page(timeout=8000) as new_pg_info:
-                    ext_btn.click(timeout=5000)
+                ext_href = ext_btn.get_attribute("href")
+            except Exception:
+                pass
+            try:
+                with page.context.expect_page(timeout=15000) as new_pg_info:
+                    ext_btn.click(timeout=8000, force=True)
                 ext_page = new_pg_info.value
-                ext_page.wait_for_load_state("domcontentloaded", timeout=15000)
+                ext_page.wait_for_load_state("domcontentloaded", timeout=45000)
                 ext_page.wait_for_timeout(1500)
                 try:
                     ext_page.bring_to_front()
@@ -142,16 +161,22 @@ class LinkedInAdapter(BasePlatformAdapter):
                 cont_btn = page.locator("div[role='dialog'] button:has-text('Continue'):visible, div[role='dialog'] a:has-text('Continue'):visible").first
                 if cont_btn.count() > 0:
                     try:
-                        with page.context.expect_page(timeout=8000) as new_pg_info2:
-                            cont_btn.click(timeout=5000)
+                        with page.context.expect_page(timeout=15000) as new_pg_info2:
+                            cont_btn.click(timeout=8000, force=True)
                         ext_page2 = new_pg_info2.value
-                        ext_page2.wait_for_load_state("domcontentloaded", timeout=15000)
+                        ext_page2.wait_for_load_state("domcontentloaded", timeout=45000)
                         ext_page2.wait_for_timeout(1500)
                         return {"handoff_page": ext_page2}
                     except Exception:
                         pass
                 if "linkedin.com/jobs" not in (page.url or "").lower():
                     return {"handoff_page": page}
+                if ext_href and ext_href.startswith("http") and "linkedin.com/jobs" not in ext_href.lower():
+                    try:
+                        page.goto(ext_href, wait_until="domcontentloaded", timeout=60000)
+                        return {"handoff_page": page}
+                    except Exception:
+                        pass
 
         return {
             "success": False,

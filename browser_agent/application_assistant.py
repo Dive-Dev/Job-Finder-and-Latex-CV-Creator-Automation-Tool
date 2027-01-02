@@ -510,7 +510,7 @@ def _ensure_application_form_open(page, focus_tab=True):
         with page.context.expect_page(timeout=4500) as new_pg_info:
             btn.click(timeout=5000)
         new_pg = new_pg_info.value
-        new_pg.wait_for_load_state("domcontentloaded", timeout=15000)
+        new_pg.wait_for_load_state("domcontentloaded", timeout=45000)
         new_pg.wait_for_timeout(1200)
         if focus_tab:
             try:
@@ -764,16 +764,16 @@ def fill_approved_form_on_page(page, job_id, status_cb=None, stop_cb=None, stop_
         pass
     if (not page.url or page.url == "about:blank") and not has_existing_inputs and dest_url:
         try:
-            page.goto(dest_url, wait_until="domcontentloaded", timeout=35000)
+            page.goto(dest_url, wait_until="domcontentloaded", timeout=60000)
         except Exception:
             try:
-                page.goto(dest_url, wait_until="commit", timeout=20000)
+                page.goto(dest_url, wait_until="commit", timeout=30000)
             except Exception as exc:
                 return {"success": False, "error": f"Failed to open {dest_url}: {exc}"}
 
     _wait_for_spa_or_redirect_settle(page, max_wait_s=5)
     try:
-        page.set_default_timeout(3000)
+        page.set_default_timeout(8000)
     except Exception:
         pass
 

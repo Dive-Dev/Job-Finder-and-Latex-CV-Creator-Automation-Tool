@@ -162,9 +162,9 @@ export const api = {
 
   // Browser Agent & Human Approval Snapshots
   getBrowserAgentStatus: () => apiClient.get('/browser-agent/status').then(res => res.data),
-  launchBrowserAgent: (url) => apiClient.post('/browser-agent/launch', { url }).then(res => res.data),
-  fillBrowserForm: (jobId) => apiClient.post(`/browser-agent/fill/${encodeURIComponent(jobId)}`).then(res => res.data),
-  batchFillBrowserForms: (jobIds) => apiClient.post('/browser-agent/batch-fill', { job_ids: jobIds }).then(res => res.data),
+  launchBrowserAgent: (url) => apiClient.post('/browser-agent/launch', { url }, { timeout: 60000 }).then(res => res.data),
+  fillBrowserForm: (jobId) => apiClient.post(`/browser-agent/fill/${encodeURIComponent(jobId)}`, {}, { timeout: 300000 }).then(res => res.data),
+  batchFillBrowserForms: (jobIds) => apiClient.post('/browser-agent/batch-fill', { job_ids: jobIds }, { timeout: 300000 }).then(res => res.data),
   getJobDocuments: (jobId) => apiClient.get(`/jobs/${encodeURIComponent(jobId)}/documents`).then(res => res.data),
   viewLatexFile: (filename) => apiClient.get(`/latex/view/${encodeURIComponent(filename)}`).then(res => res.data),
   viewCoverLetterFile: (filename) => apiClient.get(`/cover-letter/view/${encodeURIComponent(filename)}`).then(res => res.data),

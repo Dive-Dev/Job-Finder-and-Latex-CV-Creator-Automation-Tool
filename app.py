@@ -1817,7 +1817,10 @@ def api_browser_agent_fill(job_id):
         else:
             page = mgr.new_page()
             if dest_url:
-                page.goto(dest_url, wait_until="domcontentloaded", timeout=25000)
+                try:
+                    page.goto(dest_url, wait_until="domcontentloaded", timeout=60000)
+                except Exception:
+                    page.goto(dest_url, wait_until="commit", timeout=30000)
                 with ctrl.lock:
                     ctrl.status["connected"] = True
                     ctrl.status["current_url"] = page.url
@@ -1860,7 +1863,7 @@ def api_browser_agent_fill(job_id):
 
     fut = _get_browser_executor().submit(_fill)
     try:
-        result = fut.result(timeout=180)
+        result = fut.result(timeout=300)
     except Exception as exc:
         return jsonify({"success": False, "error": f"Browser auto-fill timed out or failed: {exc}"}), 504
     return jsonify(result), (200 if result.get("success") else 400)
@@ -1939,7 +1942,10 @@ def api_browser_agent_fill_active_tab():
             target_page = non_ui_pages[-1]
         if target_page is None:
             target_page = mgr.new_page()
-            target_page.goto(tab_url, wait_until="domcontentloaded", timeout=35000)
+            try:
+                target_page.goto(tab_url, wait_until="domcontentloaded", timeout=60000)
+            except Exception:
+                target_page.goto(tab_url, wait_until="commit", timeout=30000)
 
         def _status_cb(msg):
             with ctrl.lock:
@@ -2050,10 +2056,10 @@ def api_browser_agent_batch_fill():
                     pass
             if dest_url:
                 try:
-                    page.goto(dest_url, wait_until="domcontentloaded", timeout=35000)
+                    page.goto(dest_url, wait_until="domcontentloaded", timeout=60000)
                 except Exception:
                     try:
-                        page.goto(dest_url, wait_until="commit", timeout=20000)
+                        page.goto(dest_url, wait_until="commit", timeout=30000)
                     except Exception as exc:
                         results.append({"job_id": jid, "success": False, "error": str(exc)})
                         _append_log(f"[{idx}/{total}] Failed to open {j_comp}: {exc}")
@@ -2079,7 +2085,10 @@ def api_browser_agent_batch_fill():
                 "page_url": res.get("page_url", ""),
                 "error": res.get("error"),
             })
-            _append_log(f"[{idx}/{total}] {j_comp}: Filled {filled_n} fields (awaiting Submit)")
+            if res.get("error"):
+                _append_log(f"[{idx}/{total}] {j_comp}: {res['error']}")
+            else:
+                _append_log(f"[{idx}/{total}] {j_comp}: Filled {filled_n} fields (awaiting Submit)")
 
             # Brief pause between wave of 5 tabs so Chrome stays responsive
             if idx % 5 == 0 and idx < total and not ctrl.stop_requested:
@@ -2152,7 +2161,7 @@ def run_server(port=None):
         try:
             from waitress import serve
             print(f"🚀 Serving JobPulse AI locally on http://{host}:{port} (Waitress WSGI, 12 workers)")
-            serve(app, host=host, port=port, threads=12, channel_timeout=120)
+            serve(app, host=host, port=port, threads=12, channel_timeout=300)
         except Exception as e:
             print(f"⚠️ Waitress launch notice: {e}, falling back to Flask threaded server...")
             app.run(host=host, port=port, threaded=True)

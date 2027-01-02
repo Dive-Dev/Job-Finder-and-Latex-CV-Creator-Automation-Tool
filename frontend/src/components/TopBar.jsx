@@ -70,32 +70,42 @@ export default function TopBar({
 
   React.useEffect(() => {
     let mounted = true
+    let retryTimer = null
+    const showOfflineError = (desc) => {
+      if (!mounted) return
+      toast({
+        id: 'ollama-offline-error',
+        title: 'Ollama Not Found / Offline',
+        description: desc,
+        status: 'error',
+        duration: 6000,
+        isClosable: true,
+      })
+    }
     api.getHealth()
       .then((res) => {
         if (!mounted) return
         if (res?.local_llm?.status !== 'online') {
-          toast({
-            id: 'ollama-offline-error',
-            title: 'Ollama Not Found / Offline',
-            description: 'Local AI engine (Ollama) is not running. Start Ollama to enable AI resume tailoring and evaluation.',
-            status: 'error',
-            duration: 6000,
-            isClosable: true,
-          })
+          // Give ensure_ollama_running() a few seconds on cold startup before alerting
+          retryTimer = setTimeout(() => {
+            if (!mounted) return
+            api.getHealth()
+              .then((retryRes) => {
+                if (mounted && retryRes?.local_llm?.status !== 'online') {
+                  showOfflineError('Local AI engine (Ollama) is not running. Start Ollama to enable AI resume tailoring and evaluation.')
+                }
+              })
+              .catch(() => showOfflineError('Could not reach backend health check for Ollama.'))
+          }, 4000)
         }
       })
       .catch(() => {
-        if (!mounted) return
-        toast({
-          id: 'ollama-offline-error',
-          title: 'Ollama Not Found / Offline',
-          description: 'Could not reach backend health check for Ollama.',
-          status: 'error',
-          duration: 6000,
-          isClosable: true,
-        })
+        if (mounted) showOfflineError('Could not reach backend health check for Ollama.')
       })
-    return () => { mounted = false }
+    return () => {
+      mounted = false
+      if (retryTimer) clearTimeout(retryTimer)
+    }
   }, [])
 
   const meta = TAB_META[activeTab] || { title: 'Karyanande AI', icon: FiCpu }

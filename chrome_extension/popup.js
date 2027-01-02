@@ -72,12 +72,24 @@ document.getElementById('btnPause').addEventListener('click', () => postAction('
 document.getElementById('btnResume').addEventListener('click', () => postAction('/browser-agent/resume'));
 document.getElementById('btnStop').addEventListener('click', () => postAction('/browser-agent/stop'));
 
+async function getTargetJobTab() {
+  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (activeTab?.url && activeTab.url.startsWith('http') && !activeTab.url.includes('127.0.0.1:5000') && !activeTab.url.includes('localhost:5000')) {
+    return activeTab;
+  }
+  const allTabs = await chrome.tabs.query({ currentWindow: true });
+  const extTab = allTabs.reverse().find(
+    t => t.url && t.url.startsWith('http') && !t.url.includes('127.0.0.1:5000') && !t.url.includes('localhost:5000')
+  );
+  return extTab || activeTab;
+}
+
 document.getElementById('btnAutoFillTab').addEventListener('click', async () => {
   const note = document.getElementById('msgNote');
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.url || !tab.url.startsWith('http')) {
-      note.textContent = 'Open a job application page first.';
+    const tab = await getTargetJobTab();
+    if (!tab?.url || !tab.url.startsWith('http') || tab.url.includes('127.0.0.1:5000') || tab.url.includes('localhost:5000')) {
+      note.textContent = 'Open a job application page tab first.';
       return;
     }
     note.textContent = 'Starting Auto-Fill on current tab...';
@@ -104,9 +116,9 @@ document.getElementById('btnOpenUI').addEventListener('click', () => {
 document.getElementById('btnSendTab').addEventListener('click', async () => {
   const note = document.getElementById('msgNote');
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.url || !tab.url.startsWith('http')) {
-      note.textContent = 'Open a valid job posting URL first.';
+    const tab = await getTargetJobTab();
+    if (!tab?.url || !tab.url.startsWith('http') || tab.url.includes('127.0.0.1:5000') || tab.url.includes('localhost:5000')) {
+      note.textContent = 'Open a valid job posting tab first.';
       return;
     }
     note.textContent = 'Sending URL to Karyanande AI...';
