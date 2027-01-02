@@ -483,7 +483,7 @@ def _count_visible_form_inputs(page):
     return total
 
 
-def _ensure_application_form_open(page):
+def _ensure_application_form_open(page, focus_tab=True):
     """
     On company career sites that show a JD + 'Apply' button before the form,
     clicks 'Apply' if needed (handling same-tab navigation or new-tab popup).
@@ -512,10 +512,11 @@ def _ensure_application_form_open(page):
         new_pg = new_pg_info.value
         new_pg.wait_for_load_state("domcontentloaded", timeout=15000)
         new_pg.wait_for_timeout(1200)
-        try:
-            new_pg.bring_to_front()
-        except Exception:
-            pass
+        if focus_tab:
+            try:
+                new_pg.bring_to_front()
+            except Exception:
+                pass
         return new_pg
     except Exception:
         try:
@@ -744,7 +745,7 @@ def _update_hud_prompt(page, message, tone="warn", status_cb=None):
         pass
 
 
-def fill_approved_form_on_page(page, job_id, status_cb=None, stop_cb=None, stop_check=None):
+def fill_approved_form_on_page(page, job_id, status_cb=None, stop_cb=None, stop_check=None, focus_tab=True, gate_wait_s=90):
     """
     Fills verified answers and uploads the approved resume PDF on an open Playwright page
     (scanning both the main document and embedded ATS iframes).
@@ -763,9 +764,12 @@ def fill_approved_form_on_page(page, job_id, status_cb=None, stop_cb=None, stop_
         pass
     if (not page.url or page.url == "about:blank") and not has_existing_inputs and dest_url:
         try:
-            page.goto(dest_url, wait_until="domcontentloaded", timeout=25000)
-        except Exception as exc:
-            return {"success": False, "error": f"Failed to open {dest_url}: {exc}"}
+            page.goto(dest_url, wait_until="domcontentloaded", timeout=35000)
+        except Exception:
+            try:
+                page.goto(dest_url, wait_until="commit", timeout=20000)
+            except Exception as exc:
+                return {"success": False, "error": f"Failed to open {dest_url}: {exc}"}
 
     _wait_for_spa_or_redirect_settle(page, max_wait_s=5)
     try:
@@ -780,7 +784,7 @@ def fill_approved_form_on_page(page, job_id, status_cb=None, stop_cb=None, stop_
         gate = {"blocked": False}
     if gate.get("blocked"):
         _inject_hud_and_observers(page, stop_cb=stop_cb)
-        gate = _wait_for_gate_clearance(page, gate, status_cb=status_cb, max_wait_s=90)
+        gate = _wait_for_gate_clearance(page, gate, status_cb=status_cb, max_wait_s=gate_wait_s)
     if gate.get("blocked"):
         return {
             "success": False,
@@ -952,7 +956,7 @@ def fill_approved_form_on_page(page, job_id, status_cb=None, stop_cb=None, stop_
     # On company career sites: click 'Apply' if the form isn't already open, then verify no login/CAPTCHA gate
     _inject_hud_and_observers(page, stop_cb=stop_cb)
     _scan_and_scroll_full_page(page, stop_check=stop_check, status_cb=status_cb)
-    page = _ensure_application_form_open(page)
+    page = _ensure_application_form_open(page, focus_tab=focus_tab)
     try:
         gate2 = inspect_page_gate(url=page.url or "", title=page.title() or "")
         if gate2.get("blocked"):

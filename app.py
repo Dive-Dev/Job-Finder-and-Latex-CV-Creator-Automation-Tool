@@ -1928,17 +1928,21 @@ def api_browser_agent_batch_fill():
             _append_log(f"[{idx}/{total}] Opening {j_title} @ {j_comp}")
 
             page = mgr.new_page()
-            try:
-                page.bring_to_front()
-            except Exception:
-                pass
+            if idx == 1:
+                try:
+                    page.bring_to_front()
+                except Exception:
+                    pass
             if dest_url:
                 try:
-                    page.goto(dest_url, wait_until="domcontentloaded", timeout=25000)
-                except Exception as exc:
-                    results.append({"job_id": jid, "success": False, "error": str(exc)})
-                    _append_log(f"[{idx}/{total}] Failed to open {j_comp}: {exc}")
-                    continue
+                    page.goto(dest_url, wait_until="domcontentloaded", timeout=35000)
+                except Exception:
+                    try:
+                        page.goto(dest_url, wait_until="commit", timeout=20000)
+                    except Exception as exc:
+                        results.append({"job_id": jid, "success": False, "error": str(exc)})
+                        _append_log(f"[{idx}/{total}] Failed to open {j_comp}: {exc}")
+                        continue
 
             res = fill_approved_form_on_page(
                 page,
@@ -1946,6 +1950,8 @@ def api_browser_agent_batch_fill():
                 status_cb=lambda m, i=idx, t=total, c=j_comp: _append_log(f"[{i}/{t}] {c}: {m}"),
                 stop_cb=ctrl.stop,
                 stop_check=lambda: ctrl.stop_requested,
+                focus_tab=(idx == 1),
+                gate_wait_s=5,
             )
             filled_n = len(res.get("filled_fields", []))
             results.append({
