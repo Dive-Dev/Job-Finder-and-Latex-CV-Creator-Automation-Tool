@@ -256,6 +256,48 @@ def prepare_structured_jd(raw_text, title=None, company=None):
 
     return '\n'.join(header_block) + joined[:4500]
 
+_BOILERPLATE_LINE_RE = re.compile(
+    r'^(?:'
+    r'skip to (?:main )?content|back to jobs|sign in|join now|log in|create (?:a )?job alert|'
+    r'show more|show less|see who you know|be among the first \d+ applicants|'
+    r'report this job|share this job|similar jobs|people also viewed|'
+    r'we use cookies|accept all cookies|cookie preferences|manage consent|'
+    r'powered by (?:greenhouse|lever|ashby|workday)|'
+    r'apply for this job|apply now|save job|saved|'
+    r'follow us on.*|©\s*\d{4}.*|all rights reserved\.?|'
+    r'privacy notice|terms of service|cookie policy'
+    r')$',
+    re.I,
+)
+
+
+def clean_job_description(raw_text):
+    """Removes scraped website navigation, cookie banners, and portal chrome from a JD."""
+    if not raw_text:
+        return ""
+    lines = []
+    seen_recent = set()
+    for line in str(raw_text).splitlines():
+        s = re.sub(r'\s+', ' ', line).strip()
+        if not s:
+            if lines and lines[-1] != "":
+                lines.append("")
+            continue
+        if _BOILERPLATE_LINE_RE.match(s):
+            continue
+        low = s.lower()
+        if any(k in low for k in (
+            "eeo", "equal opportunity workplace", "vevraa", "veteran status",
+            "candidate privacy notice", "accommodations-ext@", "reasonable accommodation"
+        )) and len(s) > 120:
+            continue
+        if low in seen_recent and len(s) < 60:
+            continue
+        seen_recent.add(low)
+        lines.append(s)
+    return "\n".join(lines).strip()
+
+
 def fetch_and_prepare_jd_from_url(url, timeout=10):
     """
     Main orchestration entry point:
@@ -271,8 +313,8 @@ def fetch_and_prepare_jd_from_url(url, timeout=10):
             "error": "Invalid URL provided. Please provide an HTTP or HTTPS link."
         }
 
-    # Step 1: Check URL pattern
-    if is_search_or_directory_url(url):
+    # Step 1: Check URL pattern (allow ?gh_jid=<id> individual Greenhouse job links)
+    if "gh_jid=" not in url.lower() and is_search_or_directory_url(url):
         return {
             "success": False,
             "is_valid_job": False,
@@ -313,7 +355,7 @@ def fetch_and_prepare_jd_from_url(url, timeout=10):
     elif ' at ' in page_title.lower():
         comp_hint = re.split(r'\bat\b', page_title, flags=re.I)[-1].strip()
 
-    structured_jd = prepare_structured_jd(clean_text, title=title_hint, company=comp_hint)
+    structured_jd = clean_job_description(prepare_structured_jd(clean_text, title=title_hint, company=comp_hint))
 
     # Extract Skills heuristic
     from ai.jd_analyzer import extract_skills_heuristic

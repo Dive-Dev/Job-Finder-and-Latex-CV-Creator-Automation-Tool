@@ -83,7 +83,9 @@ def fetch_greenhouse_jobs(company_slug):
             desc = ""
             if raw_content:
                 try:
-                    desc = _BS(_html.unescape(raw_content), "html.parser").get_text("\n", strip=True)[:6000]
+                    from scraper.job_validator import clean_job_description
+                    raw_txt = _BS(_html.unescape(raw_content), "html.parser").get_text("\n", strip=True)
+                    desc = clean_job_description(raw_txt)[:6000]
                 except Exception:
                     desc = ""
             if not desc:

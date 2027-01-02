@@ -1076,6 +1076,21 @@ def api_get_job_documents(job_id):
                 resume_pdf = fname
                 break
 
+    # Auto-generate tailored PDF if none exists yet for this tracked job
+    if not resume_pdf:
+        try:
+            from latex.pdf_compiler import render_profile_to_pdf
+            profile = get_user_profile() or {}
+            safe_comp = "".join(c for c in (job.get("company") or "Resume") if c.isalnum())[:24] or "Resume"
+            safe_id = "".join(c for c in str(job_id) if c.isalnum() or c in ("-", "_"))[:24]
+            gen_name = f"Resume_{safe_comp}_{safe_id}.pdf"
+            pdf_res = render_profile_to_pdf(profile, gen_name)
+            if pdf_res.get("pdf_compiled") and pdf_res.get("pdf_filename"):
+                resume_pdf = pdf_res["pdf_filename"]
+                update_job_details(job_id, {"pdf_filename": resume_pdf})
+        except Exception as _pdf_err:
+            print(f"[Docs] Auto-PDF generation notice for {job_id}: {_pdf_err}")
+
     if job.get("latex_filename"):
         base = os.path.basename(str(job["latex_filename"]))
         if os.path.exists(os.path.join(OUTPUT_DIR, base)):
@@ -1190,8 +1205,9 @@ def api_fetch_job_jd(job_id):
     if not job_url:
         return jsonify({"success": False, "error": "No job URL available"}), 400
 
+    from scraper.job_validator import clean_job_description
     res = fetch_and_prepare_jd_from_url(job_url)
-    desc = (res.get("description") or "").strip()
+    desc = clean_job_description((res.get("description") or "").strip())
     if res.get("success") and len(desc) > 80:
         updates = {"description": desc[:10000]}
         if res.get("skills"):
