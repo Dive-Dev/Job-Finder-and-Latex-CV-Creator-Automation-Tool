@@ -65,18 +65,29 @@ def fetch_greenhouse_jobs(company_slug):
     Queries Greenhouse public job API (Free & official, never blocked).
     Endpoint: https://boards-api.greenhouse.io/v1/boards/{company}/jobs
     """
-    url = f"https://boards-api.greenhouse.io/v1/boards/{company_slug}/jobs"
+    url = f"https://boards-api.greenhouse.io/v1/boards/{company_slug}/jobs?content=true"
     headers = {"User-Agent": "JobPulse-MCP/1.0"}
     jobs = []
     try:
+        import html as _html
+        from bs4 import BeautifulSoup as _BS
         req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=6) as response:
+        with urllib.request.urlopen(req, timeout=8) as response:
             data = json.loads(response.read().decode('utf-8'))
         
         raw_jobs = data.get("jobs", [])
         for j in raw_jobs:
             loc = j.get("location", {}).get("name", "Remote / Specified in Posting")
             posted = (j.get("updated_at") or "")[:10]
+            raw_content = j.get("content") or ""
+            desc = ""
+            if raw_content:
+                try:
+                    desc = _BS(_html.unescape(raw_content), "html.parser").get_text("\n", strip=True)[:6000]
+                except Exception:
+                    desc = ""
+            if not desc:
+                desc = f"Live opening for {j.get('title')} at {company_slug.title()}. Location: {loc}."
             jobs.append({
                 "id": f"gh-{j.get('id')}",
                 "title": j.get("title", "Software Engineer"),
@@ -87,7 +98,7 @@ def fetch_greenhouse_jobs(company_slug):
                 "career_page_url": f"https://boards.greenhouse.io/{company_slug}",
                 "ats_provider": "Greenhouse",
                 "posted_date": posted,
-                "description": f"Live opening for {j.get('title')} at {company_slug.title()}. Location: {loc}.",
+                "description": desc,
                 "role_type": "Full-Time",
                 "status": "Wishlist"
             })

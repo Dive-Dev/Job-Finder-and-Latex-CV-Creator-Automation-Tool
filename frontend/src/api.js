@@ -118,6 +118,7 @@ export const api = {
   // Job Validation & Structured Preparation
   validateJobUrl: (url) => apiClient.post('/jobs/validate-url', { url }, { timeout: 25000 }).then(res => res.data),
   prepareJd: (payload) => apiClient.post('/jobs/prepare-jd', payload, { timeout: 25000 }).then(res => res.data),
+  fetchJobJd: (jobId) => apiClient.post(`/jobs/${encodeURIComponent(jobId)}/fetch-jd`, {}, { timeout: 25000 }).then(res => res.data),
 
   // AI & ATS Analyzer
   analyzeJd: (payload) => apiClient.post('/ai/analyze-jd', payload, { timeout: 30000 }).then(res => res.data),

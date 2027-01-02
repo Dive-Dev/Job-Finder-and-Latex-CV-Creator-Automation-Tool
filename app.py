@@ -1067,6 +1067,15 @@ def api_get_job_documents(job_id):
                 resume_pdf = base
                 break
 
+    if not resume_pdf and os.path.isdir(OUTPUT_DIR):
+        for fname in sorted(os.listdir(OUTPUT_DIR), reverse=True):
+            low = fname.lower()
+            if low.endswith(".pdf") and low.startswith("resume_") and (
+                (id_clean and id_clean in low) or (company_clean and len(company_clean) >= 3 and company_clean in low)
+            ):
+                resume_pdf = fname
+                break
+
     if job.get("latex_filename"):
         base = os.path.basename(str(job["latex_filename"]))
         if os.path.exists(os.path.join(OUTPUT_DIR, base)):
@@ -1158,7 +1167,7 @@ def api_view_pdf(filename):
         safe_filename += '.pdf'
     file_path = os.path.join(OUTPUT_DIR, safe_filename)
     if os.path.exists(file_path):
-        return send_file(file_path, mimetype='application/pdf')
+        return send_file(file_path, as_attachment=False, download_name=safe_filename, mimetype='application/pdf')
     return jsonify({"success": False, "error": f"PDF {safe_filename} not found"}), 404
 
 @app.route('/api/jobs/validate-url', methods=['POST'])
@@ -1170,6 +1179,31 @@ def api_validate_job_url():
 
     result = fetch_and_prepare_jd_from_url(url)
     return jsonify(result)
+
+@app.route('/api/jobs/<job_id>/fetch-jd', methods=['POST'])
+def api_fetch_job_jd(job_id):
+    """Fetches and persists the full real Job Description from the job's URL when missing or placeholder."""
+    job = get_job_by_id(job_id)
+    if not job:
+        return jsonify({"success": False, "error": "Job not found"}), 404
+    job_url = (job.get("job_url") or job.get("career_page_url") or "").strip()
+    if not job_url:
+        return jsonify({"success": False, "error": "No job URL available"}), 400
+
+    res = fetch_and_prepare_jd_from_url(job_url)
+    desc = (res.get("description") or "").strip()
+    if res.get("success") and len(desc) > 80:
+        updates = {"description": desc[:10000]}
+        if res.get("skills"):
+            updates["skills"] = res["skills"]
+        profile = get_user_profile() or {}
+        merged = dict(job, **updates)
+        match = calculate_ats_match(profile, merged)
+        updates["match_score"] = match.get("score", job.get("match_score", 75))
+        update_job_details(job_id, updates)
+        return jsonify({"success": True, "description": updates["description"], "skills": updates.get("skills", job.get("skills")), "match_score": updates["match_score"]})
+    return jsonify({"success": False, "error": res.get("error") or "Could not extract detailed JD from URL"}), 200
+
 
 @app.route('/api/jobs/prepare-jd', methods=['POST'])
 def api_prepare_jd():

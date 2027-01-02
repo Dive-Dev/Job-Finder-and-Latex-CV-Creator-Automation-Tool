@@ -48,12 +48,28 @@ export default function JobDetailDrawer({
 }) {
   const [docs, setDocs] = useState(null)
   const [previewDoc, setPreviewDoc] = useState(null)
+  const [liveDesc, setLiveDesc] = useState('')
+  const [loadingJd, setLoadingJd] = useState(false)
 
   useEffect(() => {
     if (isOpen && job?.id) {
+      setLiveDesc(job.description || '')
       api.getJobDocuments(job.id).then((res) => setDocs(res)).catch(() => setDocs(null))
+      const desc = (job.description || '').trim()
+      if ((!desc || desc.startsWith('Live opening for') || desc.length < 120) && job.job_url) {
+        setLoadingJd(true)
+        api.fetchJobJd(job.id)
+          .then((res) => {
+            if (res?.success && res.description) {
+              setLiveDesc(res.description)
+            }
+          })
+          .catch(() => {})
+          .finally(() => setLoadingJd(false))
+      }
     } else {
       setDocs(null)
+      setLiveDesc('')
     }
   }, [isOpen, job?.id])
 
@@ -225,7 +241,7 @@ export default function JobDetailDrawer({
                 lineHeight="tall"
                 whiteSpace="pre-wrap"
               >
-                {job.description || 'No detailed description available. Click Apply to view on company portal.'}
+                {loadingJd ? 'Fetching full job description from website...' : (liveDesc || job.description || 'No detailed description available. Click Apply to view on company portal.')}
               </Box>
             </Box>
 
