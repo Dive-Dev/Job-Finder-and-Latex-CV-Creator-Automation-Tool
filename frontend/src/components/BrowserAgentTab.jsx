@@ -66,18 +66,20 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
 
   const handleBatchPrepareAndApproveFill = async (autoApproveAndFill) => {
     if (selectedBatchIds.length === 0) return
+    const batchIds = selectedBatchIds.slice(0, 100)
     setBatchBusy(true)
+    toast({
+      title: autoApproveAndFill ? `Approving ${batchIds.length} Jobs...` : `Preparing ${batchIds.length} Jobs...`,
+      description: 'Processing batch in parallel on the backend.',
+      status: 'info',
+      duration: 2500,
+    })
     try {
-      const approvedIds = []
-      for (const jid of selectedBatchIds.slice(0, 100)) {
-        const prep = await api.prepareApproval(jid, {})
-        if (prep?.success && autoApproveAndFill && prep.snapshot?.snapshot_hash) {
-          const appRes = await api.approveSnapshot(jid, prep.snapshot.snapshot_hash)
-          if (appRes?.success) approvedIds.push(jid)
-        }
-      }
+      const batchRes = await api.batchPrepareApprove(batchIds, autoApproveAndFill)
+      const approvedIds = batchRes?.approved_ids || []
+      const preparedCount = batchRes?.prepared_count || 0
       if (!autoApproveAndFill) {
-        toast({ title: 'Batch Snapshots Prepared', description: `Prepared ${selectedBatchIds.length} jobs for review.`, status: 'info', duration: 3000 })
+        toast({ title: 'Batch Snapshots Prepared', description: `Prepared ${preparedCount} jobs for review.`, status: 'info', duration: 3000 })
       } else if (approvedIds.length > 0) {
         toast({ title: 'Approved Batch', description: `Starting wave auto-fill for ${approvedIds.length} jobs in Chrome...`, status: 'info', duration: 3500 })
         const bRes = await api.batchFillBrowserForms(approvedIds)

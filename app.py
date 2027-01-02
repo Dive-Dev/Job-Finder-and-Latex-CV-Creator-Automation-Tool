@@ -1610,6 +1610,44 @@ def api_approval_approve(job_id):
     res = approve_snapshot(job_id, expected_hash=data.get('snapshot_hash'))
     return jsonify(res), (200 if res.get('success') else 409)
 
+
+@app.route('/api/approval/batch-prepare-approve', methods=['POST'])
+def api_approval_batch_prepare_approve():
+    """Prepare and optionally approve up to 100 jobs concurrently in one request."""
+    from concurrent.futures import ThreadPoolExecutor
+    from browser_agent.application_assistant import prepare_application_for_review
+    from browser_agent.approval_manager import approve_snapshot
+
+    data = request.json or {}
+    job_ids = [str(j).strip() for j in (data.get('job_ids') or []) if str(j).strip()][:100]
+    auto_approve = bool(data.get('auto_approve', True))
+    if not job_ids:
+        return jsonify({"success": False, "error": "Select at least one job."}), 400
+
+    def _process(jid):
+        prep = prepare_application_for_review(job_id=jid)
+        if not prep.get('success'):
+            return (jid, False, False)
+        if auto_approve and prep.get('snapshot', {}).get('snapshot_hash'):
+            app_res = approve_snapshot(jid, expected_hash=prep['snapshot']['snapshot_hash'])
+            return (jid, True, bool(app_res.get('success')))
+        return (jid, True, False)
+
+    prepared_count = 0
+    approved_ids = []
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for jid, is_prep, is_app in pool.map(_process, job_ids):
+            if is_prep:
+                prepared_count += 1
+            if is_app:
+                approved_ids.append(jid)
+
+    return jsonify({
+        "success": True,
+        "prepared_count": prepared_count,
+        "approved_ids": approved_ids,
+    })
+
 @app.route('/api/approval/confirm-submit/<job_id>', methods=['POST'])
 def api_approval_confirm_submit(job_id):
     from browser_agent.approval_manager import confirm_user_submission

@@ -172,6 +172,7 @@ export const api = {
   resumeBrowserAgent: () => apiClient.post('/browser-agent/resume').then(res => res.data),
   stopBrowserAgent: () => apiClient.post('/browser-agent/stop').then(res => res.data),
   prepareApproval: (jobId, payload = {}) => apiClient.post(`/approval/prepare/${encodeURIComponent(jobId)}`, payload).then(res => res.data),
+  batchPrepareApprove: (jobIds, autoApprove = true) => apiClient.post('/approval/batch-prepare-approve', { job_ids: jobIds, auto_approve: autoApprove }).then(res => res.data),
   getApproval: (jobId) => apiClient.get(`/approval/${encodeURIComponent(jobId)}`).then(res => res.data),
   approveSnapshot: (jobId, snapshotHash) => apiClient.post(`/approval/approve/${encodeURIComponent(jobId)}`, { snapshot_hash: snapshotHash }).then(res => res.data),
   confirmUserSubmit: (jobId, payload = {}) => apiClient.post(`/approval/confirm-submit/${encodeURIComponent(jobId)}`, payload).then(res => res.data),

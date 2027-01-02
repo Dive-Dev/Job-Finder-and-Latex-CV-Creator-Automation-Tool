@@ -230,7 +230,7 @@ export default function AgentTab({
           setSourceStates((prev) => ({
             ...prev,
             careers: { ...prev.careers, status: res.state === 'completed' ? 'Done' : 'Scanning', count: deliverablesCount },
-            tracker: { ...prev.tracker, status: res.state === 'completed' ? 'Synced' : 'Syncing', count: prev.tracker.count + deliverablesCount },
+            tracker: { ...prev.tracker, status: res.state === 'completed' ? 'Synced' : 'Syncing', count: Math.max(prev.tracker.count, deliverablesCount) },
           }))
         }
 
@@ -308,8 +308,9 @@ export default function AgentTab({
       tracker: { label: 'Pipeline Tracker Sync', status: 'Syncing', count: 0 },
     })
 
-    // Launch background autonomous crawler + resume tailor silently
-    api.startAgent({
+    // Launch background autonomous crawler + fast multi-source discovery in parallel
+    let agentStarted = false
+    const agentPromise = api.startAgent({
       target_roles: targetRoles,
       target_companies: targetCompanies,
       target_location: effectiveLocation,
@@ -320,23 +321,28 @@ export default function AgentTab({
       auto_sync_pipeline: true,
     }).then((res) => {
       if (res?.success) {
+        agentStarted = true
         setAgentStatus((prev) => ({ ...prev, state: 'running', progress_pct: 15 }))
       }
-    }).catch(() => {})
+      return res
+    }).catch(() => null)
 
     // Run fast multi-source discovery & auto-push to Application Tracker
     try {
-      const res = await api.scrapeMcp({
-        role: targetRoles,
-        location: effectiveLocation,
-        company: targetCompanies.trim() || undefined,
-        max_results: parseInt(maxJobs, 10) || 30,
-        work_mode: workModeFilter,
-        experience_range: expFilter,
-        date_posted: dateFilter,
-        include_linkedin: true,
-        auto_save: true,
-      })
+      const [_, res] = await Promise.all([
+        agentPromise,
+        api.scrapeMcp({
+          role: targetRoles,
+          location: effectiveLocation,
+          company: targetCompanies.trim() || undefined,
+          max_results: parseInt(maxJobs, 10) || 30,
+          work_mode: workModeFilter,
+          experience_range: expFilter,
+          date_posted: dateFilter,
+          include_linkedin: true,
+          auto_save: true,
+        }),
+      ])
 
       if (res?.success && res.jobs) {
         setDiscoveredJobs(res.jobs)
@@ -350,21 +356,34 @@ export default function AgentTab({
 
         setSourceStates({
           linkedin: { label: 'LinkedIn Jobs', status: 'Done', count: liCount },
-          careers: { label: 'Company Career Sites', status: 'Scanning', count: careerCount },
+          careers: { label: 'Company Career Sites', status: agentStarted ? 'Scanning' : 'Done', count: careerCount },
           boards: { label: 'Job Boards & Feeds', status: 'Done', count: boardCount },
           tracker: { label: 'Pipeline Tracker Sync', status: 'Synced', count: pushed },
         })
-        setRadarProgress((prev) => Math.max(prev, 70))
-        setRadarStatusText(`Found ${res.count} jobs (+${pushed} pushed to Application Tracker). Deep career-site scan continuing in background...`)
+        if (agentStarted) {
+          setRadarProgress((prev) => Math.max(prev, 70))
+          setRadarStatusText(`Found ${res.count} jobs (+${pushed} pushed to Application Tracker). Deep career-site scan continuing in background...`)
+        } else {
+          setRadarRunning(false)
+          setRadarProgress(100)
+          setRadarStatusText(`Radar scan complete! Found ${res.count} jobs (+${pushed} pushed to Application Tracker).`)
+        }
         if (refreshJobs) refreshJobs()
       } else {
         setSourceStates((prev) => ({
           ...prev,
           linkedin: { ...prev.linkedin, status: 'Done' },
+          careers: { ...prev.careers, status: agentStarted ? 'Scanning' : 'Done' },
           boards: { ...prev.boards, status: 'Done' },
         }))
+        if (!agentStarted) {
+          setRadarRunning(false)
+          setRadarProgress(100)
+          setRadarStatusText('Radar scan finished. Adjust filters or try broader keywords if needed.')
+        }
       }
     } catch (err) {
+      if (!agentStarted) setRadarRunning(false)
       toast({ title: 'Radar Search Notice', description: err.message, status: 'warning', duration: 3500 })
     }
   }
@@ -722,7 +741,7 @@ export default function AgentTab({
             >
               <option value="All">All Countries</option>
               {uniqueCountries.map((c) => (
-                <option key={c} value={c}>{c}</option>
+                <option key={c.country} value={c.country}>{c.label}</option>
               ))}
             </Select>
 
