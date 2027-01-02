@@ -75,7 +75,7 @@ export const api = {
   addJob: (job) => apiClient.post('/jobs', job).then(res => res.data),
   updateJobStatus: (id, status) => apiClient.patch(`/jobs/${id}/status`, { status }).then(res => res.data),
   updateJobDetails: (id, details) => apiClient.patch(`/jobs/${id}`, details).then(res => res.data),
-  deleteJob: (id) => apiClient.delete(`/jobs/${id}`).then(res => res.data),
+  deleteJob: (id) => apiClient.delete(`/jobs/${encodeURIComponent(id)}`).then(res => res.data),
   deleteJobsBatch: (job_ids) => apiClient.post('/jobs/batch-delete', { job_ids }).then(res => res.data),
   updateJobsBatchStatus: (job_ids, status) => apiClient.patch('/jobs/batch-status', { job_ids, status }).then(res => res.data),
 

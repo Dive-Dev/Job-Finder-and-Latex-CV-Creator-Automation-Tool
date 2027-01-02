@@ -48,7 +48,7 @@ async function fetchStatus() {
   } catch (err) {
     badge.textContent = 'Offline';
     badge.classList.add('offline');
-    activityEl.textContent = 'JobPulse local server not reachable on 127.0.0.1:5000';
+    activityEl.textContent = 'Karyanande AI local server not reachable on 127.0.0.1:5000';
   }
 }
 
@@ -84,19 +84,19 @@ document.getElementById('btnSendTab').addEventListener('click', async () => {
       note.textContent = 'Open a valid job posting URL first.';
       return;
     }
-    note.textContent = 'Sending URL to JobPulse...';
+    note.textContent = 'Sending URL to Karyanande AI...';
     const res = await fetch(`${API_BASE}/scrape/mcp-url`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: tab.url }),
     }).then(r => r.json());
     if (res?.success) {
-      note.textContent = `Extracted: ${res.title || 'Job Posting'}`;
+      note.textContent = `Extracted: ${res.data?.title || res.title || 'Job Posting'}`;
     } else {
       note.textContent = res?.error || 'Could not parse job URL.';
     }
   } catch (e) {
-    note.textContent = 'Error sending tab to JobPulse.';
+    note.textContent = 'Error sending tab to Karyanande AI.';
   }
 });
 

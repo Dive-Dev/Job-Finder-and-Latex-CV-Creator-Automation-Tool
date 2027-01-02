@@ -59,6 +59,7 @@ class BrowserManager:
         os.makedirs(self.profile_dir, exist_ok=True)
         if not self._cdp_ready():
             port = os.getenv("PORT", "5000")
+            ext_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "chrome_extension"))
             cmd = [
                 browser_exe,
                 f"--remote-debugging-port={self._cdp_port}",
@@ -66,8 +67,10 @@ class BrowserManager:
                 "--no-first-run",
                 "--no-default-browser-check",
                 "--start-maximized",
-                f"http://127.0.0.1:{port}/#/browser",
             ]
+            if os.path.isdir(ext_dir):
+                cmd.append(f"--load-extension={ext_dir}")
+            cmd.append(f"http://127.0.0.1:{port}/#/browser")
             popen_kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
             if os.name == "nt":
                 popen_kwargs["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0x00000008)

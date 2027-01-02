@@ -914,6 +914,10 @@ def update_job_details(job_id, fields_dict):
 def delete_job(job_id):
     conn = get_connection()
     cursor = conn.cursor()
+    try:
+        cursor.execute("DELETE FROM application_snapshots WHERE job_id = ?", (job_id,))
+    except Exception:
+        pass
     cursor.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
     conn.commit()
     conn.close()
@@ -928,6 +932,10 @@ def delete_jobs_batch(job_ids):
     conn = get_connection()
     cursor = conn.cursor()
     placeholders = ','.join(['?'] * len(job_ids))
+    try:
+        cursor.execute(f"DELETE FROM application_snapshots WHERE job_id IN ({placeholders})", tuple(job_ids))
+    except Exception:
+        pass
     cursor.execute(f"DELETE FROM jobs WHERE id IN ({placeholders})", tuple(job_ids))
     count = cursor.rowcount
     conn.commit()

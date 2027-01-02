@@ -1765,17 +1765,10 @@ def api_browser_agent_resume():
 @app.route('/api/browser-agent/stop', methods=['POST'])
 def api_browser_agent_stop():
     ctrl = _get_browser_controller()
-    mgr = _get_browser_manager()
     ctrl.stop()
-
-    def _close_browser():
-        mgr.stop()
-        with ctrl.lock:
-            ctrl.status["connected"] = False
-            ctrl.status["activity"] = "Stopped"
-
-    _get_browser_executor().submit(_close_browser)
-    return jsonify({"success": True, "message": "Browser agent stop requested."})
+    with ctrl.lock:
+        ctrl.status["activity"] = "Stopped by user — Manual Control Active"
+    return jsonify({"success": True, "message": "Auto-fill stopped. Open browser tabs remain active for manual control or restart."})
 
 @app.route('/api/browser-agent/fill/<job_id>', methods=['POST'])
 def api_browser_agent_fill(job_id):
@@ -1791,6 +1784,11 @@ def api_browser_agent_fill(job_id):
 
     def _fill():
         from browser_agent.approval_manager import get_snapshot
+        with ctrl.lock:
+            ctrl.stop_requested = False
+            ctrl.paused = False
+            ctrl.status["connected"] = True
+            ctrl.status["activity"] = "Starting auto-fill..."
         snap = get_snapshot(job_id) or {}
         dest_url = snap.get("destination_url") or ""
         ctx = mgr.start()
@@ -1801,11 +1799,19 @@ def api_browser_agent_fill(job_id):
         ]
         matched_page = None
         if dest_url:
+            from urllib.parse import urlparse
             dest_tail = dest_url.split("?")[0].rstrip("/").split("/")[-1].lower()
+            dest_host = (urlparse(dest_url).netloc or "").lower().lstrip("www.")
             for p in reversed(non_ui_pages):
-                if dest_tail and dest_tail in (p.url or "").lower():
+                p_url = (p.url or "").lower()
+                if dest_tail and dest_tail in p_url:
                     matched_page = p
                     break
+            if matched_page is None and dest_host:
+                for p in reversed(non_ui_pages):
+                    if dest_host in (p.url or "").lower():
+                        matched_page = p
+                        break
         if matched_page is not None:
             page = matched_page
         else:

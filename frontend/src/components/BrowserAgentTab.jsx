@@ -21,7 +21,7 @@ import {
   ModalCloseButton,
   useToast,
 } from '@chakra-ui/react'
-import { FiPause, FiPlay, FiSquare, FiCheckCircle, FiShield, FiExternalLink, FiRefreshCw, FiEye } from 'react-icons/fi'
+import { FiPause, FiPlay, FiSquare, FiCheckCircle, FiShield, FiExternalLink, FiRefreshCw, FiEye, FiTrash2 } from 'react-icons/fi'
 import { api } from '../api'
 
 export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
@@ -34,6 +34,7 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
   const [eligibility, setEligibility] = useState(null)
   const [loadingSnap, setLoadingSnap] = useState(false)
   const [selectedBatchIds, setSelectedBatchIds] = useState([])
+  const [deletedIds, setDeletedIds] = useState(new Set())
   const [batchBusy, setBatchBusy] = useState(false)
   const [jobDocs, setJobDocs] = useState(null)
   const [previewDoc, setPreviewDoc] = useState(null)
@@ -117,13 +118,60 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
     return () => clearInterval(timer)
   }, [])
 
-  const selectedJob = jobs.find((j) => j.id === selectedJobId) || jobs[0] || null
+  const handleDeleteJobFromPilot = async (jid) => {
+    try {
+      setDeletedIds((prev) => new Set([...prev, jid]))
+      await api.deleteJob(jid)
+      setSelectedBatchIds((prev) => prev.filter((id) => id !== jid))
+      if (selectedJobId === jid) setSelectedJobId('')
+      toast({ title: 'Application deleted', status: 'info', duration: 2000 })
+      if (refreshJobs) await refreshJobs()
+    } catch (err) {
+      setDeletedIds((prev) => {
+        const next = new Set(prev)
+        next.delete(jid)
+        return next
+      })
+      toast({ title: 'Delete failed', description: err.response?.data?.error || err.message, status: 'error' })
+    }
+  }
+
+  const handleBatchDeleteFromPilot = async () => {
+    if (selectedBatchIds.length === 0) return
+    const toDelete = [...selectedBatchIds]
+    setBatchBusy(true)
+    try {
+      setDeletedIds((prev) => new Set([...prev, ...toDelete]))
+      await api.deleteJobsBatch(toDelete)
+      setSelectedBatchIds([])
+      if (toDelete.includes(selectedJobId)) setSelectedJobId('')
+      toast({ title: `Deleted ${toDelete.length} application(s)`, status: 'success', duration: 2500 })
+      if (refreshJobs) await refreshJobs()
+    } catch (err) {
+      toast({ title: 'Batch delete failed', description: err.response?.data?.error || err.message, status: 'error' })
+    } finally {
+      setBatchBusy(false)
+    }
+  }
+
+  // Exclude jobs already marked as Applied / Interviewing / Offer or deleted from Auto-Apply Pilot lists
+  const pendingJobs = React.useMemo(
+    () => jobs.filter((j) => {
+      if (deletedIds.has(j.id)) return false
+      const st = (j.status || '').toLowerCase()
+      return st !== 'applied' && st !== 'interviewing' && st !== 'offer'
+    }),
+    [jobs, deletedIds]
+  )
+
+  const selectedJob = pendingJobs.find((j) => j.id === selectedJobId) || pendingJobs[0] || null
 
   useEffect(() => {
-    if (!selectedJobId && jobs.length > 0) {
-      setSelectedJobId(jobs[0].id)
+    if (pendingJobs.length > 0 && (!selectedJobId || !pendingJobs.some((j) => j.id === selectedJobId))) {
+      setSelectedJobId(pendingJobs[0].id)
     }
-  }, [jobs, selectedJobId])
+    setSelectedBatchIds((prev) => prev.filter((id) => pendingJobs.some((j) => j.id === id)))
+  }, [pendingJobs, selectedJobId])
 
   useEffect(() => {
     loadJobDocs(selectedJobId)
@@ -342,10 +390,10 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
                 setSnapshot(null)
               }}
             >
-              {jobs.length === 0 ? (
-                <option value="">No jobs in pipeline yet</option>
+              {pendingJobs.length === 0 ? (
+                <option value="">No pending jobs to apply</option>
               ) : (
-                jobs.slice(0, 50).map((j) => (
+                pendingJobs.slice(0, 50).map((j) => (
                   <option key={j.id} value={j.id}>
                     {j.company} — {j.title} ({j.match_score || 0}%)
                   </option>
@@ -472,8 +520,8 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
             <Button
               size="xs"
               variant="outline"
-              onClick={() => setSelectedBatchIds(selectedBatchIds.length === Math.min(jobs.length, 10) ? [] : jobs.slice(0, 10).map((j) => j.id))}
-              isDisabled={jobs.length === 0}
+              onClick={() => setSelectedBatchIds(selectedBatchIds.length === Math.min(pendingJobs.length, 10) ? [] : pendingJobs.slice(0, 10).map((j) => j.id))}
+              isDisabled={pendingJobs.length === 0}
             >
               {selectedBatchIds.length > 0 ? 'Clear Selection' : 'Select Top 10'}
             </Button>
@@ -488,6 +536,17 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
             </Button>
             <Button
               size="xs"
+              colorScheme="red"
+              variant="outline"
+              leftIcon={<FiTrash2 />}
+              isLoading={batchBusy}
+              isDisabled={selectedBatchIds.length === 0}
+              onClick={handleBatchDeleteFromPilot}
+            >
+              Delete ({selectedBatchIds.length})
+            </Button>
+            <Button
+              size="xs"
               bg="#2563EB"
               color="white"
               _hover={{ bg: '#1D4ED8' }}
@@ -499,11 +558,11 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
             </Button>
           </HStack>
         </Flex>
-        {jobs.length === 0 ? (
-          <Text fontSize="xs" color="#4B5563">No jobs in pipeline yet. Discover jobs first to use the batch queue.</Text>
+        {pendingJobs.length === 0 ? (
+          <Text fontSize="xs" color="#4B5563">All jobs have been applied! Discover new jobs to populate the batch queue.</Text>
         ) : (
           <VStack align="stretch" spacing={2} maxH="240px" overflowY="auto">
-            {jobs.slice(0, 25).map((j) => (
+            {pendingJobs.slice(0, 25).map((j) => (
               <Flex key={j.id} justify="space-between" align="center" p={2.5} border="1px solid #E5E7EB" borderRadius="md">
                 <Checkbox isChecked={selectedBatchIds.includes(j.id)} onChange={() => toggleBatchId(j.id)}>
                   <Text fontSize="xs" fontWeight="600" color="#111827">{j.company} — {j.title}</Text>
@@ -511,6 +570,9 @@ export default function BrowserAgentTab({ jobs = [], refreshJobs }) {
                 <HStack spacing={2}>
                   <Badge>{j.match_score || 0}% Match</Badge>
                   <Button size="xs" variant="ghost" onClick={() => setSelectedJobId(j.id)}>Inspect</Button>
+                  <Button size="xs" variant="ghost" colorScheme="red" onClick={() => handleDeleteJobFromPilot(j.id)} title="Delete application">
+                    <FiTrash2 />
+                  </Button>
                 </HStack>
               </Flex>
             ))}

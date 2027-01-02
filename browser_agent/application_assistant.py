@@ -849,6 +849,12 @@ def fill_approved_form_on_page(page, job_id, status_cb=None, stop_cb=None, stop_
                 if t == "radio":
                     continue
                 is_combobox = (el.get_attribute("role") or "").lower() == "combobox" or (el.get_attribute("aria-haspopup") or "").lower() == "listbox"
+                if tag in ("input", "textarea") and not is_combobox:
+                    try:
+                        if (el.input_value() or "").strip():
+                            continue
+                    except Exception:
+                        pass
                 val = _match_field_value(label, fill_map, kb=kb, job=job, is_textarea=(tag == "textarea"))
                 if val:
                     short_lbl = (label.split("\n")[0][:28] if label else "field")
