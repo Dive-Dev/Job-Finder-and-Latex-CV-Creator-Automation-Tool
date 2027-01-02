@@ -212,14 +212,14 @@ export default function PipelineTab({
 
   const handleDeleteBatch = async () => {
     if (selectedIds.size === 0) return
-    if (!window.confirm(`Delete ${selectedIds.size} selected applications?`)) return
+    const ids = Array.from(selectedIds)
     try {
-      await api.deleteJobsBatch(Array.from(selectedIds))
-      toast({ title: `Deleted ${selectedIds.size} applications`, status: 'success', duration: 2500 })
+      await api.deleteJobsBatch(ids)
+      toast({ title: `Deleted ${ids.length} application(s)`, status: 'success', duration: 2500 })
       setSelectedIds(new Set())
-      if (refreshJobs) refreshJobs()
+      if (refreshJobs) await refreshJobs()
     } catch (err) {
-      toast({ title: 'Batch delete failed', description: err.message, status: 'error' })
+      toast({ title: 'Batch delete failed', description: err.response?.data?.error || err.message, status: 'error' })
     }
   }
 

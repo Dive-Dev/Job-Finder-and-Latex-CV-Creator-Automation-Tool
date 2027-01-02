@@ -133,10 +133,10 @@ def detect_local_models():
         "active_model": config.get("model", "llama3.2")
     }
 
-    # 1. Check Ollama
+    # 1. Check Ollama (normalize localhost -> 127.0.0.1 to avoid Windows IPv6 ::1 2s stall)
     try:
-        ollama_base = config.get("ollama_url", "http://localhost:11434").rstrip('/')
-        r = requests.get(f"{ollama_base}/api/tags", timeout=1.5)
+        ollama_base = config.get("ollama_url", "http://127.0.0.1:11434").replace("://localhost:", "://127.0.0.1:").rstrip('/')
+        r = requests.get(f"{ollama_base}/api/tags", timeout=1.2)
         if r.status_code == 200:
             data = r.json()
             models = [m.get("name") for m in data.get("models", []) if m.get("name")]
@@ -145,17 +145,18 @@ def detect_local_models():
     except Exception:
         pass
 
-    # 2. Check OpenAI Compatible (LM Studio / vLLM / Jan / LocalAI)
-    try:
-        openai_base = config.get("openai_url", "http://localhost:1234/v1").rstrip('/')
-        r = requests.get(f"{openai_base}/models", timeout=0.8)
-        if r.status_code == 200:
-            data = r.json()
-            models = [m.get("id") for m in data.get("data", []) if m.get("id")]
-            results["local_openai"]["connected"] = True
-            results["local_openai"]["models"] = models
-    except Exception:
-        pass
+    # 2. Check OpenAI Compatible (only if configured/active, with short 0.3s timeout)
+    if config.get("provider") == "local_openai":
+        try:
+            openai_base = config.get("openai_url", "http://127.0.0.1:1234/v1").replace("://localhost:", "://127.0.0.1:").rstrip('/')
+            r = requests.get(f"{openai_base}/models", timeout=0.3)
+            if r.status_code == 200:
+                data = r.json()
+                models = [m.get("id") for m in data.get("data", []) if m.get("id")]
+                results["local_openai"]["connected"] = True
+                results["local_openai"]["models"] = models
+        except Exception:
+            pass
 
     return results
 

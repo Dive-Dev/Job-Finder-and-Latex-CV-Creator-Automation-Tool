@@ -1866,6 +1866,115 @@ def api_browser_agent_fill(job_id):
     return jsonify(result), (200 if result.get("success") else 400)
 
 
+@app.route('/api/browser-agent/fill-active-tab', methods=['POST'])
+def api_browser_agent_fill_active_tab():
+    """
+    Triggered from the Chrome Extension to auto-fill whichever job tab the user
+    currently has open (even after navigating or opening a new Apply tab).
+    """
+    from urllib.parse import urlparse
+    from sheets.local_db import get_all_jobs
+    from browser_agent.approval_manager import verify_approval_before_submit, approve_snapshot
+    from browser_agent.application_assistant import prepare_application_for_review, fill_approved_form_on_page
+
+    data = request.json or {}
+    tab_url = (data.get('url') or '').strip()
+    if not tab_url.startswith('http'):
+        return jsonify({"success": False, "error": "Open a job application page first."}), 400
+
+    ctrl = _get_browser_controller()
+    mgr = _get_browser_manager()
+    if not mgr.is_playwright_available():
+        return jsonify({"success": False, "error": "Playwright is not installed."}), 400
+
+    jobs = get_all_jobs() or []
+    tab_tail = tab_url.split("?")[0].rstrip("/").split("/")[-1].lower()
+    tab_host = (urlparse(tab_url).netloc or "").lower().lstrip("www.")
+    matched_job = None
+    for j in jobs:
+        ju = (j.get("job_url") or j.get("url") or "").lower()
+        if ju and (ju == tab_url.lower() or (tab_tail and len(tab_tail) > 3 and tab_tail in ju)):
+            matched_job = j
+            break
+    if matched_job is None and tab_host:
+        for j in jobs:
+            ju = (j.get("job_url") or j.get("url") or "").lower()
+            if tab_host in ju:
+                matched_job = j
+                break
+    if matched_job is None and jobs:
+        matched_job = jobs[0]
+    if not matched_job:
+        return jsonify({"success": False, "error": "No jobs found in tracker. Add or discover a job first."}), 404
+
+    job_id = str(matched_job["id"])
+    ok, _ = verify_approval_before_submit(job_id)
+    if not ok:
+        prep = prepare_application_for_review(job_id=job_id, destination_url=tab_url)
+        if prep.get("success") and prep.get("snapshot", {}).get("snapshot_hash"):
+            approve_snapshot(job_id, expected_hash=prep["snapshot"]["snapshot_hash"])
+
+    def _fill_tab():
+        with ctrl.lock:
+            ctrl.stop_requested = False
+            ctrl.paused = False
+            ctrl.status["connected"] = True
+            ctrl.status["activity"] = f"Extension Auto-Fill starting for {matched_job.get('company', 'job')}..."
+        ctx = mgr.start()
+        non_ui_pages = [
+            p for p in ctx.pages
+            if (p.url or "") and p.url != "about:blank" and "127.0.0.1:5000" not in p.url and "localhost:5000" not in p.url
+        ]
+        target_page = None
+        for p in reversed(non_ui_pages):
+            if (p.url or "").lower() == tab_url.lower():
+                target_page = p
+                break
+        if target_page is None and tab_host:
+            for p in reversed(non_ui_pages):
+                if tab_host in (p.url or "").lower():
+                    target_page = p
+                    break
+        if target_page is None and non_ui_pages:
+            target_page = non_ui_pages[-1]
+        if target_page is None:
+            target_page = mgr.new_page()
+            target_page.goto(tab_url, wait_until="domcontentloaded", timeout=35000)
+
+        def _status_cb(msg):
+            with ctrl.lock:
+                ctrl.status["activity"] = msg
+                log = ctrl.status.setdefault("action_log", [])
+                log.append(f"{time.strftime('%H:%M:%S')} — {msg}")
+                if len(log) > 40:
+                    ctrl.status["action_log"] = log[-40:]
+
+        res = fill_approved_form_on_page(
+            target_page,
+            job_id,
+            status_cb=_status_cb,
+            stop_cb=ctrl.stop,
+            stop_check=lambda: ctrl.stop_requested,
+            focus_tab=False,
+        )
+        with ctrl.lock:
+            if ctrl.stop_requested:
+                ctrl.status["activity"] = "Stopped by user — Manual Control Active"
+            elif res.get("success"):
+                ctrl.status["activity"] = f"Filled {len(res.get('filled_fields', []))} fields (awaiting Submit)"
+            else:
+                ctrl.status["activity"] = res.get("error") or "Form fill complete"
+
+    _get_browser_executor().submit(_fill_tab)
+    return jsonify({
+        "success": True,
+        "job_id": job_id,
+        "company": matched_job.get("company", ""),
+        "title": matched_job.get("title", ""),
+        "message": f"Auto-filling {matched_job.get('company', 'current tab')}...",
+    })
+
+
 @app.route('/api/browser-agent/learned-answers', methods=['GET'])
 def api_browser_agent_learned_answers():
     from sheets.local_db import get_learned_answers

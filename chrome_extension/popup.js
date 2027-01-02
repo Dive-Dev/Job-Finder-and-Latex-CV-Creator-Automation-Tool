@@ -72,6 +72,31 @@ document.getElementById('btnPause').addEventListener('click', () => postAction('
 document.getElementById('btnResume').addEventListener('click', () => postAction('/browser-agent/resume'));
 document.getElementById('btnStop').addEventListener('click', () => postAction('/browser-agent/stop'));
 
+document.getElementById('btnAutoFillTab').addEventListener('click', async () => {
+  const note = document.getElementById('msgNote');
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.url || !tab.url.startsWith('http')) {
+      note.textContent = 'Open a job application page first.';
+      return;
+    }
+    note.textContent = 'Starting Auto-Fill on current tab...';
+    const res = await fetch(`${API_BASE}/browser-agent/fill-active-tab`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: tab.url }),
+    }).then(r => r.json());
+    if (res?.success) {
+      note.textContent = res.message || 'Auto-Fill running on current tab!';
+      await fetchStatus();
+    } else {
+      note.textContent = res?.error || 'Could not start Auto-Fill.';
+    }
+  } catch (e) {
+    note.textContent = 'Error starting Auto-Fill from extension.';
+  }
+});
+
 document.getElementById('btnOpenUI').addEventListener('click', () => {
   chrome.tabs.create({ url: 'http://127.0.0.1:5000/#/browser' });
 });
