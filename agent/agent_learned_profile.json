@@ -1,26 +1,43 @@
 {
-  "last_trained_at": "2026-10-11 23:22:25",
-  "training_epochs_completed": 1,
+  "last_trained_at": "2027-01-02 15:31:06",
+  "training_epochs_completed": 2,
   "preprocessing_metrics": {
-    "stop_words_learned": 47,
+    "stop_words_learned": 49,
     "job_title_clusters": 12,
     "ats_noise_filters_active": true,
-    "clean_text_efficiency": 0.965
+    "clean_text_efficiency": 0.97
   },
   "postprocessing_metrics": {
-    "star_bullet_optimization_score": 0.922,
-    "cover_letter_hook_affinity": 0.942,
+    "star_bullet_optimization_score": 0.924,
+    "cover_letter_hook_affinity": 0.944,
     "outreach_conversion_weight": 0.88,
-    "learned_few_shot_examples": 25
+    "learned_few_shot_examples": 26
   },
   "learned_keywords": [
-    "Full Stack Architecture",
-    "Microservices",
-    "Latency Optimization",
-    "High-Throughput",
-    "PostgreSQL",
-    "Distributed Systems",
+    "JavaScript",
     "Kubernetes",
-    "CI/CD Automation"
+    "Node.js",
+    "DynamoDB",
+    "GCP",
+    "Jenkins",
+    "LLM",
+    "Full Stack Architecture",
+    "High-Throughput",
+    "SQL Server",
+    "Express",
+    "Java",
+    "CI/CD",
+    "CI/CD Automation",
+    "Agile",
+    "Oracle",
+    "React",
+    "ASP.NET",
+    "Ruby",
+    "TypeScript",
+    ".NET",
+    "Security",
+    "Problem Solving",
+    "REST APIs",
+    "GitHub"
   ]
 }

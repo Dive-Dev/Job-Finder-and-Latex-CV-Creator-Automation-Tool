@@ -799,7 +799,7 @@ def fill_approved_form_on_page(page, job_id, status_cb=None, stop_cb=None, stop_
     if not resume_path:
         safe_comp = "".join(c for c in (job.get("company") or "Resume") if c.isalnum())[:24] or "Resume"
         safe_id = "".join(c for c in str(job_id) if c.isalnum() or c in ("-", "_"))[:24]
-        pdf_res = render_profile_to_pdf(profile, f"Resume_{safe_comp}_{safe_id}.pdf")
+        pdf_res = render_profile_to_pdf(profile, f"Resume_{safe_comp}_{safe_id}.pdf", job_data=job)
         if pdf_res.get("pdf_compiled") and pdf_res.get("pdf_path"):
             resume_path = pdf_res["pdf_path"]
 
@@ -1039,7 +1039,7 @@ def prepare_application_for_review(job_id, form_fields=None, resume_path="", cov
         safe_comp = "".join(c for c in (job.get("company") or "Resume") if c.isalnum())[:24] or "Resume"
         safe_id = "".join(c for c in str(job_id) if c.isalnum() or c in ("-", "_"))[:24]
         gen_name = f"Resume_{safe_comp}_{safe_id}.pdf"
-        pdf_res = render_profile_to_pdf(profile, gen_name)
+        pdf_res = render_profile_to_pdf(profile, gen_name, job_data=job)
         if pdf_res.get("pdf_compiled") and pdf_res.get("pdf_path"):
             res_path = pdf_res["pdf_path"]
             try:

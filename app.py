@@ -1084,7 +1084,7 @@ def api_get_job_documents(job_id):
             safe_comp = "".join(c for c in (job.get("company") or "Resume") if c.isalnum())[:24] or "Resume"
             safe_id = "".join(c for c in str(job_id) if c.isalnum() or c in ("-", "_"))[:24]
             gen_name = f"Resume_{safe_comp}_{safe_id}.pdf"
-            pdf_res = render_profile_to_pdf(profile, gen_name)
+            pdf_res = render_profile_to_pdf(profile, gen_name, job_data=job)
             if pdf_res.get("pdf_compiled") and pdf_res.get("pdf_filename"):
                 resume_pdf = pdf_res["pdf_filename"]
                 update_job_details(job_id, {"pdf_filename": resume_pdf})
@@ -1216,6 +1216,16 @@ def api_fetch_job_jd(job_id):
         merged = dict(job, **updates)
         match = calculate_ats_match(profile, merged)
         updates["match_score"] = match.get("score", job.get("match_score", 75))
+        # Regenerate tailored PDF based on the newly retrieved JD
+        try:
+            from latex.pdf_compiler import render_profile_to_pdf
+            safe_comp = "".join(c for c in (job.get("company") or "Resume") if c.isalnum())[:24] or "Resume"
+            safe_id = "".join(c for c in str(job_id) if c.isalnum() or c in ("-", "_"))[:24]
+            pdf_res = render_profile_to_pdf(profile, f"Resume_{safe_comp}_{safe_id}.pdf", job_data=merged)
+            if pdf_res.get("pdf_compiled") and pdf_res.get("pdf_filename"):
+                updates["pdf_filename"] = pdf_res["pdf_filename"]
+        except Exception:
+            pass
         update_job_details(job_id, updates)
         return jsonify({"success": True, "description": updates["description"], "skills": updates.get("skills", job.get("skills")), "match_score": updates["match_score"]})
     return jsonify({"success": False, "error": res.get("error") or "Could not extract detailed JD from URL"}), 200

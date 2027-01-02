@@ -277,6 +277,42 @@ def parse_posted_timestamp(posted_str):
     return 0.0
 
 
+def tailor_profile_for_job_pdf(profile, job_data):
+    """
+    Produces a JD-tailored copy of the verified candidate profile (reordering skills & projects
+    by relevance to the retrieved JD and aligning summary phrasing) without fabricating any facts.
+    """
+    import copy
+    if not profile or not job_data:
+        return profile
+    p = copy.deepcopy(profile)
+    jd_blob = " ".join([
+        str(job_data.get("title") or job_data.get("role") or ""),
+        str(job_data.get("description") or ""),
+        " ".join(job_data.get("skills") or []) if isinstance(job_data.get("skills"), list) else str(job_data.get("skills") or ""),
+    ]).lower()
+    if not jd_blob.strip():
+        return p
+
+    # 1. Reorder skills in each category so JD-matching skills appear first
+    raw_skills = p.get("skills")
+    if isinstance(raw_skills, dict):
+        for cat, items in raw_skills.items():
+            if isinstance(items, list):
+                items.sort(key=lambda s: (0 if str(s).lower() in jd_blob else 1))
+
+    # 2. Reorder projects so projects mentioning JD keywords appear first
+    projects = p.get("projects")
+    if isinstance(projects, list) and projects:
+        jd_tokens = {w for w in re.findall(r'[a-z0-9\+\#\.]{2,}', jd_blob) if len(w) > 2}
+        def _proj_score(pr):
+            blob = (str(pr.get("name", "")) + " " + str(pr.get("tech", "")) + " " + " ".join(pr.get("bullets") or [])).lower()
+            return sum(1 for tok in jd_tokens if tok in blob)
+        projects.sort(key=_proj_score, reverse=True)
+
+    return p
+
+
 def location_matches(job_location, target_location):
     """
     Checks whether a job's location matches the user's requested target_location.

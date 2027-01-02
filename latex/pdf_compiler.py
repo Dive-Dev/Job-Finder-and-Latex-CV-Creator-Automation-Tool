@@ -111,11 +111,11 @@ def compile_latex_to_pdf(tex_code: str, output_pdf_filename: str) -> dict:
     }
 
 
-def render_profile_to_pdf(profile: dict, output_pdf_filename: str = "Divesh_S_Resume.pdf") -> dict:
+def render_profile_to_pdf(profile: dict, output_pdf_filename: str = "Divesh_S_Resume.pdf", job_data: dict = None) -> dict:
     """
     Renders a clean, single-page ATS-friendly PDF from the verified candidate profile
-    using headless Chromium (Playwright) in an isolated subprocess so it works locally
-    even when pdflatex/tectonic is not installed.
+    (tailored to job_data's retrieved JD when provided) using headless Chromium (Playwright)
+    in an isolated subprocess so it works locally even when pdflatex/tectonic is not installed.
     """
     import html as _html
     import json
@@ -126,6 +126,12 @@ def render_profile_to_pdf(profile: dict, output_pdf_filename: str = "Divesh_S_Re
     target_pdf_path = os.path.join(OUTPUT_DIR, os.path.basename(output_pdf_filename))
 
     p = profile or {}
+    if job_data:
+        try:
+            from ai.cv_tailor import tailor_profile_for_job_pdf
+            p = tailor_profile_for_job_pdf(p, job_data)
+        except Exception:
+            pass
     esc = lambda s: _html.escape(str(s or ""))
     contact_parts = [p.get("location"), p.get("phone"), p.get("email"), p.get("linkedin"), p.get("github")]
     contact_line = " | ".join(esc(x) for x in contact_parts if x)
