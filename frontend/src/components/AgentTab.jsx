@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   Box,
   Flex,
   Grid,
+  SimpleGrid,
   Heading,
   Text,
   Button,
   Input,
   Select,
-  Checkbox,
   VStack,
   HStack,
   Badge,
@@ -22,948 +22,828 @@ import {
   Tr,
   Th,
   Td,
-  Code,
-  Tag,
+  useColorMode,
 } from '@chakra-ui/react'
 import {
-  FiCpu,
-  FiPlay,
+  FiSearch,
+  FiCompass,
   FiSquare,
-  FiRefreshCw,
   FiExternalLink,
   FiFileText,
-  FiMail,
+  FiEdit3,
+  FiUsers,
+  FiArrowRight,
+  FiCheckCircle,
+  FiMapPin,
 } from 'react-icons/fi'
 import { api } from '../api'
-import { detectCountry, getCountryFlag, getUniqueCountries, filterAndSortJobs, MATCH_PERCENT_OPTIONS } from '../utils/locationHelper'
+import { getCountryFlag, getUniqueCountries, filterAndSortJobs, MATCH_PERCENT_OPTIONS } from '../utils/locationHelper'
 
-import DiscoveryTab from './DiscoveryTab'
+/**
+ * Smart Job Finder (Job Radar)
+ * Collects user job requirements and runs Live ATS/LinkedIn Discovery alongside
+ * the Autonomous Job Agent silently in the background, streaming results into
+ * the Application Tracker.
+ */
+function JobRadarVisual({ isScanning, foundCount, isDark }) {
+  const ringColor = isDark ? 'rgba(255, 214, 10, 0.25)' : 'rgba(43, 10, 61, 0.16)'
+  const coreColor = isDark ? '#FFD60A' : '#2B0A3D'
+  const sweepColor = isDark ? 'rgba(46, 230, 166, 0.35)' : 'rgba(58, 134, 255, 0.28)'
 
-export default function AgentTab({ initialMode = 'agent', userProfile, onNavigateTab, refreshJobs, onSelectJobForCv, onSelectJobForCoverLetter, onOpenOutreachForContact, onFindHrForCompany }) {
+  const blips = [
+    { cx: 74, cy: 66, color: '#3A86FF', label: 'LinkedIn' },
+    { cx: 172, cy: 82, color: '#2EE6A6', label: 'Careers' },
+    { cx: 162, cy: 164, color: '#FFD60A', label: 'Boards' },
+    { cx: 68, cy: 158, color: '#FF4D6D', label: 'Portals' },
+  ]
+
+  return (
+    <Box position="relative" w="240px" h="240px" mx="auto" flexShrink={0}>
+      <svg viewBox="0 0 240 240" width="240" height="240" style={{ display: 'block', color: isDark ? '#FFF4E0' : '#2B0A3D' }}>
+        <defs>
+          <radialGradient id="radarBg" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={isDark ? '#2E1250' : '#FFF4E0'} stopOpacity="0.95" />
+            <stop offset="100%" stopColor={isDark ? '#140620' : '#FFFFFF'} stopOpacity="0.95" />
+          </radialGradient>
+          <linearGradient id="sweepGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={sweepColor} stopOpacity="0.85" />
+            <stop offset="100%" stopColor={sweepColor} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        <circle cx="120" cy="120" r="112" fill="url(#radarBg)" stroke={ringColor} strokeWidth="2" />
+        <circle cx="120" cy="120" r="82" fill="none" stroke={ringColor} strokeWidth="1.2" strokeDasharray="4 4" />
+        <circle cx="120" cy="120" r="52" fill="none" stroke={ringColor} strokeWidth="1.2" />
+        <circle cx="120" cy="120" r="22" fill="none" stroke={ringColor} strokeWidth="1.2" />
+
+        <line x1="8" y1="120" x2="232" y2="120" stroke={ringColor} strokeWidth="1" />
+        <line x1="120" y1="8" x2="120" y2="232" stroke={ringColor} strokeWidth="1" />
+
+        {isScanning && (
+          <g className="radar-sweep">
+            <path d="M120 120 L120 8 A112 112 0 0 1 218 66 Z" fill="url(#sweepGrad)" />
+            <line x1="120" y1="120" x2="120" y2="10" stroke={coreColor} strokeWidth="2" opacity="0.8" />
+          </g>
+        )}
+
+        {blips.map((b, idx) => (
+          <g key={idx}>
+            {isScanning && (
+              <circle
+                cx={b.cx}
+                cy={b.cy}
+                r="10"
+                fill={b.color}
+                opacity="0.35"
+                className="radar-ping"
+                style={{ transformOrigin: `${b.cx}px ${b.cy}px`, animationDelay: `${idx * 0.35}s` }}
+              />
+            )}
+            <circle cx={b.cx} cy={b.cy} r="5.5" fill={b.color} stroke={isDark ? '#140620' : '#FFFFFF'} strokeWidth="2" />
+          </g>
+        ))}
+
+        <circle cx="120" cy="120" r="7" fill={coreColor} />
+      </svg>
+
+      <Flex
+        position="absolute"
+        bottom="8px"
+        left="50%"
+        transform="translateX(-50%)"
+        bg={isDark ? '#21093A' : '#FFFFFF'}
+        border="1px solid"
+        borderColor={ringColor}
+        px={3}
+        py={0.5}
+        borderRadius="full"
+        boxShadow="xs"
+      >
+        <Text fontSize="2xs" fontWeight="700" color={isDark ? '#FFF4E0' : '#2B0A3D'} whiteSpace="nowrap">
+          {isScanning ? 'Scanning Sources...' : `${foundCount} Matches Ready`}
+        </Text>
+      </Flex>
+    </Box>
+  )
+}
+
+/**
+ * Main Job Radar workspace component (mounted for both `agent` and `discovery` routes).
+ */
+export default function AgentTab({
+  userProfile,
+  onNavigateTab,
+  refreshJobs,
+  onSelectJobForCv,
+  onSelectJobForCoverLetter,
+  onFindHrForCompany,
+}) {
   const toast = useToast()
-  const terminalBottomRef = useRef(null)
-  const [workspaceMode, setWorkspaceMode] = useState(initialMode)
+  const { colorMode } = useColorMode()
+  const isDark = colorMode === 'dark'
 
-  useEffect(() => {
-    setWorkspaceMode(initialMode)
-  }, [initialMode])
+  const cardBg = isDark ? '#21093A' : '#FFFFFF'
+  const surfaceSub = isDark ? '#2E1250' : '#FFF4E0'
+  const borderCol = isDark ? '#3D1C5C' : '#E5D5C0'
+  const headingCol = isDark ? '#FFF4E0' : '#2B0A3D'
+  const subCol = isDark ? '#C9B8D9' : '#5B4A66'
+  const primaryBg = isDark ? '#FFD60A' : '#2B0A3D'
+  const primaryText = isDark ? '#2B0A3D' : '#FFF4E0'
+  const successCol = isDark ? '#2EE6A6' : '#059669'
 
-  // Mission Config
-  const [targetRoles, setTargetRoles] = useState('Junior Full-Stack Developer, SDE 1, Associate Software Engineer, Junior Backend Developer, Associate AI Engineer, GenAI Developer, Solutions Analyst, Junior Data Analyst')
+  const defaultRoles = userProfile?.target_roles?.length
+    ? (Array.isArray(userProfile.target_roles) ? userProfile.target_roles.join(', ') : userProfile.target_roles)
+    : (userProfile?.title || 'Software Engineer, Full Stack Developer, AI Engineer')
+  const defaultLoc = userProfile?.location || 'Bengaluru, Karnataka, India'
+
+  // User Job Requirements Form
+  const [targetRoles, setTargetRoles] = useState(defaultRoles)
+  const [locationScope, setLocationScope] = useState('city')
+  const [targetLocation, setTargetLocation] = useState(defaultLoc)
+  const [expFilter, setExpFilter] = useState('0-2')
+  const [workModeFilter, setWorkModeFilter] = useState('all')
+  const [dateFilter, setDateFilter] = useState('any')
   const [targetCompanies, setTargetCompanies] = useState('Amazon, Walmart Global Tech, Visa, PhonePe, Razorpay, Swiggy')
-  const [targetLocation, setTargetLocation] = useState('Bengaluru, Karnataka, India')
   const [minThreshold, setMinThreshold] = useState('75')
-  const [maxJobs, setMaxJobs] = useState('50')
-  const [autoTailor, setAutoTailor] = useState(true)
-  const [autoHr, setAutoHr] = useState(true)
-  const [autoPipeline, setAutoPipeline] = useState(true)
+  const [maxJobs, setMaxJobs] = useState('30')
+
+  // Radar & Background Engines State
+  const [radarRunning, setRadarRunning] = useState(false)
+  const [radarProgress, setRadarProgress] = useState(0)
+  const [radarStatusText, setRadarStatusText] = useState('Enter your job requirements and start the radar to scan job boards, LinkedIn, and company career sites.')
+  const [sourceStates, setSourceStates] = useState({
+    linkedin: { label: 'LinkedIn Jobs', status: 'Ready', count: 0 },
+    careers: { label: 'Company Career Sites', status: 'Ready', count: 0 },
+    boards: { label: 'Job Boards & Feeds', status: 'Ready', count: 0 },
+    tracker: { label: 'Pipeline Tracker Sync', status: 'Ready', count: 0 },
+  })
+
+  const [discoveredJobs, setDiscoveredJobs] = useState([])
+  const [agentStatus, setAgentStatus] = useState({ state: 'idle', progress_pct: 0, deliverables: [], stats: {} })
+
+  // Table filters
   const [countryFilter, setCountryFilter] = useState('All')
   const [matchFilter, setMatchFilter] = useState('all')
   const [sortBy, setSortBy] = useState('date_desc')
 
-  // LLM Config
-  const [llmProvider, setLlmProvider] = useState('ollama')
-  const [llmUrl, setLlmUrl] = useState('http://localhost:11434')
-  const [llmModel, setLlmModel] = useState('qwen2.5:0.5b')
-  const [testingModel, setTestingModel] = useState(false)
-  const [savingConfig, setSavingConfig] = useState(false)
-  const [modelStatus, setModelStatus] = useState(null)
-  const [detectedModels, setDetectedModels] = useState([])
-
-  // Agent State & Polling
-  const [agentStatus, setAgentStatus] = useState({
-    state: 'idle',
-    progress_pct: 0,
-    phase_num: 1,
-    current_phase: 'Phase 1/6',
-    current_step: 'Ready to start',
-    logs: [],
-    deliverables: [],
-    hr_leads: [],
-    stats: { vacancies_crawled: 0, evaluated_count: 0, high_match_count: 0, tailored_count: 0 },
-  })
-
-  const deliverables = agentStatus?.deliverables || []
-  const uniqueCountries = React.useMemo(() => getUniqueCountries(deliverables), [deliverables])
-  const displayedDeliverables = React.useMemo(() => filterAndSortJobs(deliverables, { countryFilter, minMatch: matchFilter, sortBy }), [deliverables, countryFilter, matchFilter, sortBy])
-
-  // Load Initial Status and Config
+  // Sync profile defaults
   useEffect(() => {
-    loadInitialConfig()
-    loadInitialStatus()
+    if (userProfile?.title) {
+      const roles = userProfile.target_roles?.length
+        ? (Array.isArray(userProfile.target_roles) ? userProfile.target_roles.join(', ') : userProfile.target_roles)
+        : userProfile.title
+      setTargetRoles(roles)
+    }
+    if (userProfile?.location) {
+      setTargetLocation(userProfile.location)
+    }
+  }, [userProfile])
+
+  // Check if background agent is already running on mount
+  useEffect(() => {
+    api.getAgentStatus().then((res) => {
+      if (res && res.state === 'running') {
+        setAgentStatus(res)
+        setRadarRunning(true)
+        setRadarProgress(Math.max(25, res.progress_pct || 25))
+        setRadarStatusText('Radar scan in progress across company career portals...')
+      } else if (res?.deliverables?.length) {
+        setAgentStatus(res)
+      }
+    }).catch(() => {})
   }, [])
 
-  // Auto-scroll terminal
+  // Poll background agent silently while running
   useEffect(() => {
-    terminalBottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [agentStatus?.logs?.length])
+    if (agentStatus.state !== 'running') return undefined
+    const interval = setInterval(async () => {
+      try {
+        const res = await api.getAgentStatus()
+        if (!res) return
+        setAgentStatus(res)
+        const pct = Math.max(35, Math.min(98, res.progress_pct || 45))
+        setRadarProgress(pct)
+        setRadarStatusText(res.current_step ? `Scanning & evaluating: ${res.current_step}` : 'Evaluating matches & pushing to Application Tracker...')
 
-  // Polling loop when running
-  useEffect(() => {
-    let interval = null
-    if (agentStatus.state === 'running') {
-      interval = setInterval(async () => {
-        try {
-          const res = await api.getAgentStatus()
-          if (res) {
-            setAgentStatus(res)
-            if (res.state === 'completed') {
-              if (refreshJobs) refreshJobs()
-              toast({
-                title: 'Job Search Complete',
-                description: `Discovered ${res.stats?.high_match_count || 0} high-match jobs.`,
-                status: 'success',
-                duration: 5000,
-              })
-            } else if (res.state === 'failed') {
-              toast({
-                title: 'Agent Error',
-                description: res.error || 'Agent encountered an error',
-                status: 'error',
-                duration: 5000,
-              })
-            }
-          }
-        } catch (e) {
-          console.warn('Poll error:', e)
+        const deliverablesCount = res.deliverables?.length || 0
+        if (deliverablesCount > 0) {
+          setSourceStates((prev) => ({
+            ...prev,
+            careers: { ...prev.careers, status: res.state === 'completed' ? 'Done' : 'Scanning', count: deliverablesCount },
+            tracker: { ...prev.tracker, status: res.state === 'completed' ? 'Synced' : 'Syncing', count: prev.tracker.count + deliverablesCount },
+          }))
         }
-      }, 1500)
-    }
+
+        if (res.state === 'completed') {
+          setRadarRunning(false)
+          setRadarProgress(100)
+          setRadarStatusText(`Radar scan complete! Results pushed to Application Tracker.`)
+          setSourceStates((prev) => ({
+            ...prev,
+            linkedin: { ...prev.linkedin, status: 'Done' },
+            careers: { ...prev.careers, status: 'Done', count: Math.max(prev.careers.count, deliverablesCount) },
+            boards: { ...prev.boards, status: 'Done' },
+            tracker: { ...prev.tracker, status: 'Synced' },
+          }))
+          if (refreshJobs) refreshJobs()
+          toast({
+            title: 'Job Radar Scan Complete',
+            description: 'Discovered jobs have been pushed to your Application Tracker.',
+            status: 'success',
+            duration: 4500,
+          })
+        } else if (res.state === 'failed' || res.state === 'stopped') {
+          setRadarRunning(false)
+          setRadarStatusText(res.state === 'stopped' ? 'Radar scan stopped by user.' : 'Radar scan finished with partial results.')
+        }
+      } catch (e) {
+        // Ignore transient poll errors
+      }
+    }, 1500)
     return () => clearInterval(interval)
   }, [agentStatus.state])
 
-  const loadInitialConfig = async () => {
-    try {
-      const res = await api.getAgentConfig()
-      if (res && res.config) {
-        const c = res.config
-        setTargetRoles(c.target_roles || 'Software Engineer, Backend Developer, SDE-1')
-        setTargetCompanies(c.target_companies || 'Amazon, Walmart Global Tech, Visa, PhonePe')
-        setTargetLocation(c.target_location || 'Bengaluru, Karnataka, India')
-        setMinThreshold(String(c.min_match_threshold || 75))
-        setAutoTailor(c.auto_tailor_resumes !== false)
-        setAutoHr(c.auto_scout_hr !== false)
-        setAutoPipeline(c.auto_sync_pipeline !== false)
-        setLlmProvider(c.llm_provider || 'ollama')
-        setLlmUrl(c.llm_base_url || 'http://localhost:11434')
-        setLlmModel(c.llm_model || 'qwen2.5:0.5b')
+  // Merge results from instant discovery + background agent deliverables
+  const mergedJobs = useMemo(() => {
+    const seen = new Set()
+    const combined = []
+    for (const j of [...discoveredJobs, ...(agentStatus?.deliverables || [])]) {
+      const key = (j.url || `${j.company}-${j.title}`).toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      combined.push(j)
+    }
+    return combined
+  }, [discoveredJobs, agentStatus?.deliverables])
+
+  const uniqueCountries = useMemo(() => getUniqueCountries(mergedJobs), [mergedJobs])
+  const displayedJobs = useMemo(() => {
+    const base = filterAndSortJobs(mergedJobs, { countryFilter, minMatch: matchFilter, sortBy })
+    return base.filter((j) => {
+      if (workModeFilter !== 'all') {
+        const blob = `${j.location || ''} ${j.title || ''} ${j.role_type || ''}`.toLowerCase()
+        if (workModeFilter === 'remote' && !blob.includes('remote') && !blob.includes('wfh')) return false
+        if (workModeFilter === 'hybrid' && !blob.includes('hybrid')) return false
+        if (workModeFilter === 'onsite' && (blob.includes('remote') || blob.includes('hybrid'))) return false
       }
-    } catch (e) {
-      console.warn('Failed to load agent config:', e)
-    }
-  }
+      if (dateFilter === '24h') {
+        const pd = (j.posted_date || '').toLowerCase()
+        if (pd && !pd.includes('hour') && !pd.includes('min') && !pd.includes('today') && !pd.includes('just')) return false
+      }
+      return true
+    })
+  }, [mergedJobs, countryFilter, matchFilter, sortBy, workModeFilter, dateFilter])
 
-  const loadInitialStatus = async () => {
-    try {
-      const res = await api.getAgentStatus()
-      if (res) setAgentStatus(res)
-    } catch (e) {
-      console.warn('Failed to load agent status:', e)
-    }
-  }
+  const handleStartRadar = async (e) => {
+    e.preventDefault()
+    const effectiveLocation = locationScope === 'country' ? 'India' : (targetLocation.trim() || 'Bengaluru, Karnataka, India')
 
-  const handleTestLocalModel = async () => {
-    setTestingModel(true)
-    setModelStatus(null)
-    setDetectedModels([])
+    setRadarRunning(true)
+    setRadarProgress(15)
+    setRadarStatusText(`Sweeping LinkedIn, company career sites, and job boards for "${targetRoles}" in ${effectiveLocation}...`)
+    setSourceStates({
+      linkedin: { label: 'LinkedIn Jobs', status: 'Scanning', count: 0 },
+      careers: { label: 'Company Career Sites', status: 'Scanning', count: 0 },
+      boards: { label: 'Job Boards & Feeds', status: 'Scanning', count: 0 },
+      tracker: { label: 'Pipeline Tracker Sync', status: 'Syncing', count: 0 },
+    })
+
+    // Launch background autonomous crawler + resume tailor silently
+    api.startAgent({
+      target_roles: targetRoles,
+      target_companies: targetCompanies,
+      target_location: effectiveLocation,
+      min_match_threshold: parseInt(minThreshold, 10) || 75,
+      max_jobs: parseInt(maxJobs, 10) || 30,
+      auto_tailor_resumes: true,
+      auto_scout_hr: true,
+      auto_sync_pipeline: true,
+    }).then((res) => {
+      if (res?.success) {
+        setAgentStatus((prev) => ({ ...prev, state: 'running', progress_pct: 15 }))
+      }
+    }).catch(() => {})
+
+    // Run fast multi-source discovery & auto-push to Application Tracker
     try {
-      const res = await api.testAgentLlm({
-        provider: llmProvider,
-        base_url: llmUrl,
-        model: llmModel
+      const res = await api.scrapeMcp({
+        role: targetRoles,
+        location: effectiveLocation,
+        company: targetCompanies.trim() || undefined,
+        max_results: parseInt(maxJobs, 10) || 30,
+        work_mode: workModeFilter,
+        experience_range: expFilter,
+        date_posted: dateFilter,
+        include_linkedin: true,
+        auto_save: true,
       })
-      if (res.connected) {
-        setModelStatus({ connected: true, msg: `Online! Response latency: ${res.latency_ms}ms` })
-        setDetectedModels(res.available_models || [])
-        toast({ title: 'Local Model Online!', description: `Connected to ${llmModel} (${res.latency_ms}ms)`, status: 'success', duration: 2500 })
+
+      if (res?.success && res.jobs) {
+        setDiscoveredJobs(res.jobs)
+        const liCount = res.jobs.filter((j) => (j.source || '').toLowerCase().includes('linkedin')).length
+        const careerCount = res.jobs.filter((j) => {
+          const s = (j.source || '').toLowerCase()
+          return s.includes('greenhouse') || s.includes('lever') || s.includes('career') || s.includes('workday')
+        }).length
+        const boardCount = Math.max(0, res.jobs.length - liCount - careerCount)
+        const pushed = res.new_count ?? res.count ?? res.jobs.length
+
+        setSourceStates({
+          linkedin: { label: 'LinkedIn Jobs', status: 'Done', count: liCount },
+          careers: { label: 'Company Career Sites', status: 'Scanning', count: careerCount },
+          boards: { label: 'Job Boards & Feeds', status: 'Done', count: boardCount },
+          tracker: { label: 'Pipeline Tracker Sync', status: 'Synced', count: pushed },
+        })
+        setRadarProgress((prev) => Math.max(prev, 70))
+        setRadarStatusText(`Found ${res.count} jobs (+${pushed} pushed to Application Tracker). Deep career-site scan continuing in background...`)
+        if (refreshJobs) refreshJobs()
       } else {
-        setModelStatus({ connected: false, msg: res.error || 'Connection failed' })
-        toast({ title: 'Local Model Offline', description: res.error, status: 'warning', duration: 4000 })
+        setSourceStates((prev) => ({
+          ...prev,
+          linkedin: { ...prev.linkedin, status: 'Done' },
+          boards: { ...prev.boards, status: 'Done' },
+        }))
       }
     } catch (err) {
-      setModelStatus({ connected: false, msg: err.message })
-      toast({ title: 'Connection Probe Error', description: err.message, status: 'error', duration: 4000 })
-    } finally {
-      setTestingModel(false)
+      toast({ title: 'Radar Search Notice', description: err.message, status: 'warning', duration: 3500 })
     }
   }
 
-  const handleSaveLlmConfig = async () => {
-    setSavingConfig(true)
-    try {
-      await api.saveAgentConfig({
-        llm_provider: llmProvider,
-        llm_base_url: llmUrl,
-        llm_model: llmModel,
-      })
-      toast({ title: 'Configuration Saved to Config!', status: 'success', duration: 2000 })
-    } catch (err) {
-      toast({ title: 'Save Failed', description: err.message, status: 'error' })
-    } finally {
-      setSavingConfig(false)
-    }
-  }
-
-  const handleLaunchMission = async () => {
-    try {
-      const payload = {
-        target_roles: targetRoles,
-        target_companies: targetCompanies,
-        target_location: targetLocation,
-        min_match_threshold: parseInt(minThreshold),
-        max_jobs: parseInt(maxJobs),
-        auto_tailor_resumes: autoTailor,
-        auto_scout_hr: autoHr,
-        auto_sync_pipeline: autoPipeline,
-        llm_provider: llmProvider,
-        llm_base_url: llmUrl,
-        llm_model: llmModel,
-      }
-      const res = await api.startAgent(payload)
-      if (res.success) {
-        setAgentStatus(prev => ({ ...prev, state: 'running', progress_pct: 5, current_step: 'Initializing Agent...' }))
-        toast({ title: 'AUTONOMOUS Agent LAUNCHED!', description: 'Running multi-phase pipeline in background.', status: 'success', duration: 3500 })
-      } else {
-        toast({ title: 'Launch Failed', description: res.error, status: 'error' })
-      }
-    } catch (err) {
-      toast({ title: 'Error launching Agent', description: err.message, status: 'error' })
-    }
-  }
-
-  const handleStopMission = async () => {
+  const handleStopRadar = async () => {
     try {
       await api.stopAgent()
-      toast({ title: 'Abort Signal Sent', status: 'info', duration: 3000 })
-    } catch (err) {
-      toast({ title: 'Failed to stop Agent', description: err.message, status: 'error' })
-    }
+    } catch (_) {}
+    setRadarRunning(false)
+    setRadarStatusText('Radar scan paused.')
+    setSourceStates((prev) => ({
+      linkedin: { ...prev.linkedin, status: prev.linkedin.status === 'Scanning' ? 'Paused' : prev.linkedin.status },
+      careers: { ...prev.careers, status: prev.careers.status === 'Scanning' ? 'Paused' : prev.careers.status },
+      boards: { ...prev.boards, status: prev.boards.status === 'Scanning' ? 'Paused' : prev.boards.status },
+      tracker: { ...prev.tracker, status: 'Synced' },
+    }))
   }
-
-  const applyPreset = (preset) => {
-    if (preset === 'full_hunt') {
-      setTargetRoles('Software Engineer, Backend Developer, SDE-1, Python Developer')
-      setTargetCompanies('Amazon, Walmart Global Tech, Visa, PhonePe, Razorpay, Swiggy, Flipkart')
-      setMinThreshold('75')
-      setAutoTailor(true)
-      setAutoHr(true)
-      setAutoPipeline(true)
-    } else if (preset === 'target_companies') {
-      setTargetRoles('SDE-1, Backend Developer, Software Engineer')
-      setTargetCompanies('Amazon, Walmart Global Tech, Visa, PhonePe')
-      setMinThreshold('70')
-      setAutoTailor(true)
-      setAutoHr(true)
-      setAutoPipeline(true)
-    } else if (preset === 'fast_tailor') {
-      setTargetRoles('Software Engineer')
-      setTargetCompanies('Amazon, PhonePe')
-      setMinThreshold('65')
-      setAutoTailor(true)
-      setAutoHr(false)
-      setAutoPipeline(true)
-    } else if (preset === 'india_tech') {
-      setTargetRoles('Software Engineer, Backend Developer, SDE-1, Full Stack Developer, Python Developer')
-      setTargetCompanies('Amazon, Razorpay, Zepto, Swiggy, PhonePe, Flipkart, Freshworks, Postman')
-      setTargetLocation('Bengaluru, Karnataka, India')
-      setMinThreshold('75')
-      setMaxJobs('100')
-      setAutoTailor(true)
-      setAutoHr(true)
-      setAutoPipeline(true)
-    } else if (preset === 'germany_tech') {
-      setTargetRoles('Software Engineer, Backend Engineer, Python Developer, Full Stack Developer, Entwickler')
-      setTargetCompanies('SAP, Zalando, N26, Personio, Celonis, Delivery Candidate, SumUp, GetYourGuide, DeepL')
-      setTargetLocation('Berlin, Munich, Germany')
-      setMinThreshold('70')
-      setMaxJobs('100')
-      setAutoTailor(true)
-      setAutoHr(true)
-      setAutoPipeline(true)
-    } else if (preset === 'dual_market') {
-      setTargetRoles('Software Engineer, Backend Developer, Python Developer, Full Stack Developer')
-      setTargetCompanies('Razorpay, Zepto, Swiggy, Amazon, SAP, Zalando, N26, Personio, Celonis')
-      setTargetLocation('Bengaluru, India, Berlin, Munich, Germany')
-      setMinThreshold('72')
-      setMaxJobs('100')
-      setAutoTailor(true)
-      setAutoHr(true)
-      setAutoPipeline(true)
-    }
-    toast({ title: 'Preset Config Loaded', status: 'info', duration: 2000 })
-  }
-
-  const phaseNames = [
-    '1. Init & Local LLM',
-    '2. Portal Crawl',
-    '3. Local Model Eval',
-    '4. LaTeX CV Tailor',
-    '5. HR & Referral Scout',
-    '6. Pipeline Sync'
-  ]
-
-  const isRunning = agentStatus.state === 'running'
 
   return (
-    <Box maxW="1500px" mx="auto" py={2}>
-      {/* Unified Mode Switcher: Autonomous Agent + Live ATS & LinkedIn Discovery */}
-      <HStack spacing={2} mb={4} wrap="wrap">
-        <Button
-          size="sm"
-          bg={workspaceMode === 'agent' ? '#2563EB' : 'transparent'}
-          color={workspaceMode === 'agent' ? '#FFFFFF' : 'var(--arcade-text-main, #111827)'}
-          variant={workspaceMode === 'agent' ? 'solid' : 'outline'}
-          _hover={{ bg: workspaceMode === 'agent' ? '#1D4ED8' : undefined }}
-          onClick={() => setWorkspaceMode('agent')}
-        >
-          Autonomous Job Agent
-        </Button>
-        <Button
-          size="sm"
-          bg={workspaceMode === 'discovery' ? '#2563EB' : 'transparent'}
-          color={workspaceMode === 'discovery' ? '#FFFFFF' : 'var(--arcade-text-main, #111827)'}
-          variant={workspaceMode === 'discovery' ? 'solid' : 'outline'}
-          _hover={{ bg: workspaceMode === 'discovery' ? '#1D4ED8' : undefined }}
-          onClick={() => setWorkspaceMode('discovery')}
-        >
-          Live ATS &amp; LinkedIn Discovery
-        </Button>
-      </HStack>
-
-      {workspaceMode === 'discovery' ? (
-        <DiscoveryTab
-          userProfile={userProfile}
-          refreshJobs={refreshJobs}
-          onSelectJobForCv={onSelectJobForCv}
-          onSelectJobForCoverLetter={onSelectJobForCoverLetter}
-          onFindHrForCompany={onFindHrForCompany}
-        />
-      ) : (
-      <>
-      {/* Candidate Agent Banner */}
-      <Box
-        className="arcade-card"
-        mb={6}
-        p={5}
-        bg="white"
-        border="1px solid" borderColor="gray.200"
-        boxShadow="xs"
-      >
-        <Flex justify="space-between" align={{ base: 'start', md: 'center' }} wrap="wrap" gap={4}>
-          <Box>
+    <Box maxW="1500px" mx="auto" py={1}>
+      {/* Top 2-Column Layout: Requirements Form + Live Job Radar */}
+      <Grid templateColumns={{ base: '1fr', lg: '1.15fr 0.95fr' }} gap={5} mb={5}>
+        {/* Left: User Job Requirements Form */}
+        <Box bg={cardBg} border="1px solid" borderColor={borderCol} borderRadius="xl" p={5} boxShadow="xs">
+          <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={2}>
             <HStack spacing={2.5}>
-              <Text fontSize="lg" fontWeight="700" color="gray.900">
-                Autonomous Job Agent
-              </Text>
-              <Badge
-                bg={isRunning ? '#2563EB' : agentStatus.state === 'completed' ? '#374151' : '#2563EB'}
-                color="#FFFFFF"
-                fontSize="xs"
-                px={2}
-                py={0.5}
-              >
-                {isRunning ? 'Running' : agentStatus.state === 'completed' ? 'Complete' : 'Ready'}
-              </Badge>
-            </HStack>
-            <Text fontSize="xs" color="gray.600" mt={1}>
-              Autonomous end-to-end Job Agent: Crawls target portals, executes deep evaluation with your <b>Local CPU Model</b> (Qwen 0.5b / Ollama), crafts tailored ATS LaTeX resumes, and scouts verified recruiter leads into your pipeline tracker.
-            </Text>
-          </Box>
-
-          <HStack spacing={2}>
-            <Badge
-              bg="rgba(229, 231, 235, 0.6)"
-              color="#374151"
-              border="1px solid #374151"
-              p={2}
-              fontSize="xs"
-            >
-              CPU ENGINE: {llmProvider.toUpperCase()} ({llmModel})
-            </Badge>
-          </HStack>
-        </Flex>
-      </Box>
-
-      {/* Grid: Directives (Left) & Local Model Settings (Right) */}
-      <Grid templateColumns={{ base: '1fr', lg: '1fr 1fr' }} gap={6} mb={6}>
-        {/* Left: Mission Directives */}
-        <Box
-          className="arcade-card"
-          p={5}
-          bg="white"
-          border="1px solid" borderColor="gray.200"
-          boxShadow="xs"
-        >
-          <Text fontSize="sm" fontWeight="600" color="#2563EB" mb={3}>
-            Target Configuration
-          </Text>
-
-          {/* Presets */}
-          <HStack spacing={2} mb={4} wrap="wrap">
-            <Text fontSize="xs" fontWeight="600" color="#4B5563">Presets:</Text>
-            <Button size="xs" className="arcade-btn" onClick={() => applyPreset('india_tech')}>🇮🇳 India Tech</Button>
-            <Button size="xs" className="arcade-btn" onClick={() => applyPreset('germany_tech')}>🇩🇪 Germany Tech</Button>
-            <Button size="xs" className="arcade-btn" onClick={() => applyPreset('dual_market')}>🇮🇳+🇩🇪 Dual Market</Button>
-            <Button size="xs" className="arcade-btn" onClick={() => applyPreset('full_hunt')}>Full Auto</Button>
-            <Button size="xs" className="arcade-btn" onClick={() => applyPreset('target_companies')}>Top Companies</Button>
-            <Button size="xs" className="arcade-btn" onClick={() => applyPreset('fast_tailor')}>Fast Tailor</Button>
-          </HStack>
-
-          <VStack spacing={3} align="stretch">
-            <FormControl isRequired>
-              <FormLabel fontSize="xs" color="gray.700" mb={1}>TARGET ROLES</FormLabel>
-              <Input
-                size="sm"
-                value={targetRoles}
-                onChange={(e) => setTargetRoles(e.target.value)}
-                isDisabled={isRunning}
-                bg="gray.50"
-                border="1px solid" borderColor="gray.200"
-                color="#111827"
-              />
-            </FormControl>
-
-            <FormControl>
-              <FormLabel fontSize="xs" color="gray.700" mb={1}>TARGET Companies (COMPANIES)</FormLabel>
-              <Input
-                size="sm"
-                value={targetCompanies}
-                onChange={(e) => setTargetCompanies(e.target.value)}
-                isDisabled={isRunning}
-                bg="gray.50"
-                border="1px solid" borderColor="gray.200"
-                color="#111827"
-              />
-            </FormControl>
-
-            <HStack spacing={3}>
-              <FormControl flex={1.3}>
-                <FormLabel fontSize="xs" color="gray.700" mb={1}>LOCATION SCOPE</FormLabel>
-                <Select
-                  size="sm"
-                  value={targetLocation.trim().toLowerCase() === 'india' ? 'country' : 'city'}
-                  onChange={(e) => {
-                    if (e.target.value === 'country') setTargetLocation('India')
-                    else if (targetLocation.trim().toLowerCase() === 'india' || !targetLocation.trim()) setTargetLocation('Bengaluru, Karnataka, India')
-                  }}
-                  isDisabled={isRunning}
-                  bg="gray.50"
-                  border="1px solid" borderColor="gray.200"
-                  color="#111827"
-                >
-                  <option value="city">Specific City / Place</option>
-                  <option value="country">Country-wide (India)</option>
-                </Select>
-              </FormControl>
-              <FormControl flex={2}>
-                <FormLabel fontSize="xs" color="gray.700" mb={1}>CITY / PLACE / COUNTRY</FormLabel>
-                <Input
-                  size="sm"
-                  value={targetLocation}
-                  onChange={(e) => setTargetLocation(e.target.value)}
-                  isDisabled={isRunning}
-                  bg="gray.50"
-                  border="1px solid" borderColor="gray.200"
-                  color="#111827"
-                />
-              </FormControl>
-              <FormControl flex={1.2}>
-                <FormLabel fontSize="xs" color="gray.700" mb={1}>Min Match %</FormLabel>
-                <Select
-                  size="sm"
-                  value={minThreshold}
-                  onChange={(e) => setMinThreshold(e.target.value)}
-                  isDisabled={isRunning}
-                  bg="gray.50"
-                  border="1px solid" borderColor="gray.200"
-                  color="#111827"
-                >
-                  <option value="60">60% Match</option>
-                  <option value="70">70% Match</option>
-                  <option value="75">75% Match (Standard)</option>
-                  <option value="85">85% Match (Strict)</option>
-                </Select>
-              </FormControl>
-              <FormControl flex={1.2}>
-                <FormLabel fontSize="xs" color="gray.700" mb={1}>MAX Jobs</FormLabel>
-                <Select
-                  size="sm"
-                  value={maxJobs}
-                  onChange={(e) => setMaxJobs(e.target.value)}
-                  isDisabled={isRunning}
-                  bg="gray.50"
-                  border="1px solid" borderColor="gray.200"
-                  color="#111827"
-                >
-                  <option value="25">25 Jobs</option>
-                  <option value="50">50 Jobs</option>
-                  <option value="100">100 Jobs</option>
-                  <option value="250">250 Jobs</option>
-                  <option value="500">500 Jobs</option>
-                  <option value="1000">1000 Jobs (Max)</option>
-                </Select>
-              </FormControl>
-            </HStack>
-
-            <Box bg="var(--surface-sub)" p={3} border="1px solid rgba(37, 99, 235, 0.08)">
-              <Text fontSize="xs" color="#374151" mb={2}>AUTOPILOT CAPABILITIES:</Text>
-              <VStack align="start" spacing={1.5}>
-                <Checkbox size="sm" isChecked={autoTailor} onChange={(e) => setAutoTailor(e.target.checked)}>
-                  <Text fontSize="xs" color="gray.700">Auto-tailor ATS LaTeX Resumes for top Jobs</Text>
-                </Checkbox>
-                <Checkbox size="sm" isChecked={autoHr} onChange={(e) => setAutoHr(e.target.checked)}>
-                  <Text fontSize="xs" color="gray.700">Auto-discover HR talent scouts & draft referral pitches</Text>
-                </Checkbox>
-                <Checkbox size="sm" isChecked={autoPipeline} onChange={(e) => setAutoPipeline(e.target.checked)}>
-                  <Text fontSize="xs" color="gray.700">Auto-sync opportunities into pipeline tracker</Text>
-                </Checkbox>
-              </VStack>
-            </Box>
-
-            <HStack spacing={3} pt={2}>
-              {!isRunning ? (
-                <Button className="arcade-btn-orange" size="md" flex={1} leftIcon={<FiPlay />} onClick={handleLaunchMission}>
-                  Launch Autonomous Agent
-                </Button>
-              ) : (
-                <Button bg="#d9534f" color="#111827" border="2px solid #111827" size="md" flex={1} leftIcon={<FiSquare />} onClick={handleStopMission}>
-                  Stop Agent
-                </Button>
-              )}
-            </HStack>
-          </VStack>
-        </Box>
-
-        {/* Right: Local Model Configuration */}
-        <Box
-          className="arcade-card"
-          p={5}
-          bg="white"
-          border="1px solid" borderColor="gray.200"
-          boxShadow="xs"
-        >
-          <Text fontSize="xs" color="#374151" mb={2}>
-            🖥️ LOCAL CPU ENGINE CONFIGURATION
-          </Text>
-          <Text fontSize="xs" color="#4B5563" mb={3}>
-            Run 100% private, free AI evaluations via Ollama daemon.
-          </Text>
-
-          <VStack spacing={3} align="stretch">
-            <FormControl>
-              <FormLabel fontSize="xs" color="gray.700" mb={1}>ENGINE PROVIDER</FormLabel>
-              <Select
-                size="sm"
-                value={llmProvider}
-                onChange={(e) => {
-                  setLlmProvider(e.target.value)
-                  if (e.target.value === 'ollama') {
-                    setLlmUrl('http://localhost:11434')
-                    setLlmModel('qwen2.5:0.5b')
-                  }
-                }}
-                bg="gray.50"
-                border="1px solid" borderColor="gray.200"
-                color="#111827"
-              >
-                <option value="ollama">Ollama (Native Local Daemon: localhost:11434)</option>
-                <option value="local_openai">LM Studio / Local OpenAI (localhost:1234/v1)</option>
-                <option value="gemini">Google Gemini 1.5 Flash (Cloud Fallback)</option>
-              </Select>
-            </FormControl>
-
-            <HStack spacing={3}>
-              <FormControl flex={2}>
-                <FormLabel fontSize="xs" color="gray.700" mb={1}>BASE URL</FormLabel>
-                <Input
-                  size="sm"
-                  value={llmUrl}
-                  onChange={(e) => setLlmUrl(e.target.value)}
-                  bg="gray.50"
-                  border="1px solid" borderColor="gray.200"
-                  color="#111827"
-                />
-              </FormControl>
-              <FormControl flex={1.5}>
-                <FormLabel fontSize="xs" color="gray.700" mb={1}>MODEL NAME</FormLabel>
-                <Input
-                  size="sm"
-                  value={llmModel}
-                  onChange={(e) => setLlmModel(e.target.value)}
-                  bg="gray.50"
-                  border="1px solid" borderColor="gray.200"
-                  color="#111827"
-                />
-              </FormControl>
-            </HStack>
-
-            <HStack spacing={2} pt={1}>
-              <Button
-                size="sm"
-                className="arcade-btn"
-                leftIcon={<FiRefreshCw className={testingModel ? 'spin' : ''} />}
-                isLoading={testingModel}
-                onClick={handleTestLocalModel}
-              >
-                PROBE MODEL 🔍
-              </Button>
-              <Button
-                size="sm"
-                className="arcade-btn-orange"
-                isLoading={savingConfig}
-                onClick={handleSaveLlmConfig}
-              >
-                SAVE CONFIG
-              </Button>
-            </HStack>
-
-            {/* Status Message Card */}
-            <Box bg="var(--surface-sub)" p={3} border="1px solid rgba(37, 99, 235, 0.08)">
-              <Flex align="center" gap={2} mb={1}>
-                {modelStatus?.connected ? (
-                  <Text fontSize="xs" color="#374151">✅ ONLINE & RESPONSIVE</Text>
-                ) : (
-                  <Text fontSize="xs" color="#2563EB">🔍 LOCAL ENGINE STATUS</Text>
-                )}
+              <Flex w="34px" h="34px" borderRadius="lg" bg={surfaceSub} color={headingCol} align="center" justify="center">
+                <FiCompass size={18} />
               </Flex>
-              <Text fontSize="xs" color="gray.700">
-                {modelStatus?.msg || 'Click "Probe Model" to verify Ollama daemon responsiveness.'}
-              </Text>
-              {detectedModels.length > 0 && (
-                <Box mt={2}>
-                  <Text fontSize="xs" color="#4B5563" mb={1}>DETECTED MODELS (CLICK TO SELECT):</Text>
-                  <HStack spacing={1.5} wrap="wrap">
-                    {detectedModels.map((m) => (
-                      <Badge
-                        key={m}
-                        fontSize="xs"
-                        bg="#2563EB"
-                        color="#111827"
-                        cursor="pointer"
-                        onClick={() => setLlmModel(m)}
-                      >
-                        {m}
-                      </Badge>
-                    ))}
-                  </HStack>
-                </Box>
-              )}
-            </Box>
-          </VStack>
-        </Box>
-      </Grid>
-
-      {/* Live Mission Telemetry & Terminal */}
-      <Box
-        className="arcade-card"
-        mb={6}
-        p={5}
-        bg="white"
-        border="1px solid" borderColor="gray.200"
-        boxShadow="xs"
-      >
-        <Flex justify="space-between" align="center" mb={3} wrap="wrap" gap={2}>
-          <Box>
-            <Text fontSize="xs" color="#374151">
-              📡 LIVE Agent TELEMETRY
-            </Text>
-            <Text fontSize="xs" color="gray.800" fontWeight="600" mt={0.5}>
-              {agentStatus.current_phase || 'Phase 1/6'}: <span style={{ color: '#374151' }}>{agentStatus.current_step}</span>
-            </Text>
-          </Box>
-          <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={3} py={1}>
-            {agentStatus.progress_pct || 0}% COMPLETE
-          </Badge>
-        </Flex>
-
-        <Box className="arcade-hp-bar" h="10px" mb={4}>
-          <Box className="arcade-hp-fill" w={`${agentStatus.progress_pct || 0}%`} />
-        </Box>
-
-        {/* Phase Pills */}
-        <HStack spacing={2} mb={4} wrap="wrap">
-          {phaseNames.map((name, idx) => {
-            const num = idx + 1
-            const currentNum = agentStatus.phase_num || 1
-            const isPast = num < currentNum
-            const isCurrent = num === currentNum
-            return (
-              <Badge
-                key={name}
-                fontSize="xs"
-                px={2}
-                py={1}
-                bg={isCurrent ? '#2563EB' : isPast ? '#2563EB' : 'rgba(37, 99, 235, 0.08)'}
-                color={isCurrent || isPast ? '#111827' : 'gray.400'}
-                border={isCurrent ? '1px solid #374151' : 'none'}
-              >
-                {name}
-              </Badge>
-            )
-          })}
-        </HStack>
-
-        {/* Execution Telemetry Log */}
-        <Box
-          bg="var(--surface-sub)"
-          border="1px solid"
-          borderColor="var(--arcade-border-color)"
-          borderRadius="lg"
-          p={3.5}
-          className="font-mono"
-          fontSize="xs"
-          maxH="240px"
-          overflowY="auto"
-        >
-          <Flex justify="space-between" align="center" pb={2} mb={2} borderBottom="1px solid" borderColor="#E5E7EB">
-            <HStack spacing={2}>
-              <Box w="7px" h="7px" borderRadius="full" bg="#2563EB" />
-              <Text fontSize="xs" fontWeight="600" color="#374151">Execution Log</Text>
+              <Box>
+                <Heading size="sm" color={headingCol} fontWeight="700">
+                  Job Requirements &amp; Radar Search
+                </Heading>
+                <Text fontSize="xs" color={subCol}>
+                  Tell us what you are looking for — we scan LinkedIn, career sites &amp; job boards automatically.
+                </Text>
+              </Box>
             </HStack>
-            <Button size="xs" variant="ghost" color="#374151" onClick={() => setAgentStatus(prev => ({ ...prev, logs: [] }))}>Clear</Button>
           </Flex>
 
-          <VStack align="stretch" spacing={1}>
-            {agentStatus.logs && agentStatus.logs.length > 0 ? (
-              agentStatus.logs.map((log, i) => (
-                <Flex key={i} gap={2} fontSize="11px">
-                  <Text color="gray.600">[{log.timestamp || '00:00:00'}]</Text>
-                  <Text
-                    fontWeight="700"
-                    color={
-                      log.level === 'success'
-                        ? '#374151'
-                        : log.level === 'warning'
-                        ? '#2563EB'
-                        : log.level === 'error'
-                        ? '#f43f5e'
-                        : '#2563EB'
-                    }
-                  >
-                    [{(log.level || 'INFO').toUpperCase()}]
-                  </Text>
-                  <Text color="#111827">{log.message}</Text>
-                </Flex>
-              ))
-            ) : (
-              <Text color="#4B5563">Agent ready. Click Launch to start job search.</Text>
-            )}
-            <div ref={terminalBottomRef} />
-          </VStack>
-        </Box>
-      </Box>
+          <form onSubmit={handleStartRadar}>
+            <VStack spacing={3.5} align="stretch">
+              <FormControl isRequired>
+                <FormLabel fontSize="xs" fontWeight="600" color={headingCol} mb={1}>
+                  Target Job Roles / Skills
+                </FormLabel>
+                <Input
+                  size="sm"
+                  value={targetRoles}
+                  onChange={(e) => setTargetRoles(e.target.value)}
+                  placeholder="e.g. Software Engineer, Full Stack Developer, AI Engineer"
+                  borderColor={borderCol}
+                  bg={isDark ? '#2E1250' : '#FFFFFF'}
+                />
+              </FormControl>
 
-      {/* Deliverables Section */}
-      {agentStatus.deliverables && agentStatus.deliverables.length > 0 && (
-        <Box
-          className="arcade-card"
-            mb={6}
-            p={5}
-            bg="white"
-            border="1px solid" borderColor="gray.200"
-            boxShadow="xs"
-          >
-            <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={3}>
+              <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
+                <FormControl>
+                  <FormLabel fontSize="xs" fontWeight="600" color={headingCol} mb={1}>
+                    Location Scope
+                  </FormLabel>
+                  <Select
+                    size="sm"
+                    value={locationScope}
+                    onChange={(e) => setLocationScope(e.target.value)}
+                    borderColor={borderCol}
+                    bg={isDark ? '#2E1250' : '#FFFFFF'}
+                  >
+                    <option value="city">Specific City / Region</option>
+                    <option value="country">Entire Country (India)</option>
+                  </Select>
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel fontSize="xs" fontWeight="600" color={headingCol} mb={1}>
+                    Preferred Location
+                  </FormLabel>
+                  <Input
+                    size="sm"
+                    isDisabled={locationScope === 'country'}
+                    value={locationScope === 'country' ? 'India (All Cities)' : targetLocation}
+                    onChange={(e) => setTargetLocation(e.target.value)}
+                    placeholder="Bengaluru, Karnataka, India"
+                    borderColor={borderCol}
+                    bg={isDark ? '#2E1250' : '#FFFFFF'}
+                  />
+                </FormControl>
+              </SimpleGrid>
+
+              <SimpleGrid columns={{ base: 1, sm: 3 }} spacing={3}>
+                <FormControl>
+                  <FormLabel fontSize="xs" fontWeight="600" color={headingCol} mb={1}>
+                    Experience Level
+                  </FormLabel>
+                  <Select
+                    size="sm"
+                    value={expFilter}
+                    onChange={(e) => setExpFilter(e.target.value)}
+                    borderColor={borderCol}
+                    bg={isDark ? '#2E1250' : '#FFFFFF'}
+                  >
+                    <option value="0-2">0–2 Years (Entry / Junior)</option>
+                    <option value="2-5">2–5 Years (Mid-Level)</option>
+                    <option value="5+">5+ Years (Senior)</option>
+                    <option value="any">Any Experience</option>
+                  </Select>
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel fontSize="xs" fontWeight="600" color={headingCol} mb={1}>
+                    Work Mode
+                  </FormLabel>
+                  <Select
+                    size="sm"
+                    value={workModeFilter}
+                    onChange={(e) => setWorkModeFilter(e.target.value)}
+                    borderColor={borderCol}
+                    bg={isDark ? '#2E1250' : '#FFFFFF'}
+                  >
+                    <option value="all">All Work Modes</option>
+                    <option value="remote">Remote Only</option>
+                    <option value="hybrid">Hybrid</option>
+                    <option value="onsite">On-Site</option>
+                  </Select>
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel fontSize="xs" fontWeight="600" color={headingCol} mb={1}>
+                    Posted Within
+                  </FormLabel>
+                  <Select
+                    size="sm"
+                    value={dateFilter}
+                    onChange={(e) => setDateFilter(e.target.value)}
+                    borderColor={borderCol}
+                    bg={isDark ? '#2E1250' : '#FFFFFF'}
+                  >
+                    <option value="any">Any Time</option>
+                    <option value="24h">Last 24 Hours</option>
+                    <option value="7d">Last 7 Days</option>
+                  </Select>
+                </FormControl>
+              </SimpleGrid>
+
+              <SimpleGrid columns={{ base: 1, sm: 3 }} spacing={3}>
+                <FormControl>
+                  <FormLabel fontSize="xs" fontWeight="600" color={headingCol} mb={1}>
+                    Target Companies (Optional)
+                  </FormLabel>
+                  <Input
+                    size="sm"
+                    value={targetCompanies}
+                    onChange={(e) => setTargetCompanies(e.target.value)}
+                    placeholder="Amazon, Razorpay, Stripe..."
+                    borderColor={borderCol}
+                    bg={isDark ? '#2E1250' : '#FFFFFF'}
+                  />
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel fontSize="xs" fontWeight="600" color={headingCol} mb={1}>
+                    Minimum Match %
+                  </FormLabel>
+                  <Select
+                    size="sm"
+                    value={minThreshold}
+                    onChange={(e) => setMinThreshold(e.target.value)}
+                    borderColor={borderCol}
+                    bg={isDark ? '#2E1250' : '#FFFFFF'}
+                  >
+                    <option value="60">60%+ Match</option>
+                    <option value="75">75%+ Match</option>
+                    <option value="85">85%+ Match</option>
+                  </Select>
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel fontSize="xs" fontWeight="600" color={headingCol} mb={1}>
+                    Max Jobs to Fetch
+                  </FormLabel>
+                  <Select
+                    size="sm"
+                    value={maxJobs}
+                    onChange={(e) => setMaxJobs(e.target.value)}
+                    borderColor={borderCol}
+                    bg={isDark ? '#2E1250' : '#FFFFFF'}
+                  >
+                    <option value="15">15 Jobs</option>
+                    <option value="30">30 Jobs</option>
+                    <option value="50">50 Jobs</option>
+                  </Select>
+                </FormControl>
+              </SimpleGrid>
+
+              <HStack spacing={3} pt={1} wrap="wrap">
+                <Button
+                  type="submit"
+                  size="sm"
+                  bg={primaryBg}
+                  color={primaryText}
+                  _hover={{ opacity: 0.9 }}
+                  fontWeight="700"
+                  leftIcon={<FiSearch />}
+                  isLoading={radarRunning}
+                  loadingText="Scanning Radar..."
+                  px={5}
+                >
+                  Start Job Radar
+                </Button>
+
+                {radarRunning && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    borderColor="#FF4D6D"
+                    color="#FF4D6D"
+                    leftIcon={<FiSquare />}
+                    onClick={handleStopRadar}
+                  >
+                    Stop Scan
+                  </Button>
+                )}
+
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  color={isDark ? '#FFD60A' : '#2B0A3D'}
+                  rightIcon={<FiArrowRight />}
+                  onClick={() => onNavigateTab && onNavigateTab('pipeline')}
+                >
+                  Open Application Tracker
+                </Button>
+              </HStack>
+            </VStack>
+          </form>
+        </Box>
+
+        {/* Right: Live Job Radar & Source Progress */}
+        <Box bg={cardBg} border="1px solid" borderColor={borderCol} borderRadius="xl" p={5} boxShadow="xs">
+          <Flex justify="space-between" align="center" mb={3}>
+            <HStack spacing={2}>
+              <FiCompass color={isDark ? '#FFD60A' : '#2B0A3D'} />
+              <Text fontSize="sm" fontWeight="700" color={headingCol}>Live Job Radar</Text>
+            </HStack>
+            <Badge
+              bg={radarRunning ? (isDark ? 'rgba(46,230,166,0.18)' : '#ECFDF5') : surfaceSub}
+              color={radarRunning ? successCol : headingCol}
+              borderRadius="full"
+              px={2.5}
+              py={0.5}
+              fontSize="2xs"
+              fontWeight="700"
+            >
+              {radarRunning ? 'LIVE SCANNING' : mergedJobs.length > 0 ? 'SCAN COMPLETE' : 'READY'}
+            </Badge>
+          </Flex>
+
+          <Flex direction={{ base: 'column', sm: 'row' }} align="center" gap={4}>
+            <JobRadarVisual isScanning={radarRunning} foundCount={mergedJobs.length} isDark={isDark} />
+
+            <VStack align="stretch" spacing={2.5} flex={1} w="full">
               <Box>
-                <Text fontSize="xs" color="#374151">
-                  Matched Jobs & Tailored Resumes ({displayedDeliverables.length} / {agentStatus.deliverables.length} items)
-                </Text>
-                <Text fontSize="xs" color="#4B5563">
-                  Resumes tailored with STAR formula bullet points ready for application.
+                <Flex justify="space-between" mb={1}>
+                  <Text fontSize="xs" fontWeight="600" color={headingCol}>Scan Progress</Text>
+                  <Text fontSize="xs" fontWeight="700" color={isDark ? '#FFD60A' : '#2B0A3D'}>{radarProgress}%</Text>
+                </Flex>
+                <Progress
+                  value={radarProgress}
+                  size="sm"
+                  borderRadius="full"
+                  bg={surfaceSub}
+                  sx={{ '& > div': { bg: isDark ? '#FFD60A' : '#2B0A3D' } }}
+                />
+                <Text fontSize="2xs" color={subCol} mt={1.5} noOfLines={2}>
+                  {radarStatusText}
                 </Text>
               </Box>
 
-              <HStack spacing={2} wrap="wrap">
-                {/* Country Filter Select */}
-                <Select
-                  size="xs"
-                  maxW="165px"
-                  value={countryFilter}
-                  onChange={(e) => setCountryFilter(e.target.value)}
-                  bg="white"
-                  borderColor="#2563EB"
-                  color="#111827"
-                  title="Filter by Country"
-                >
-                  <option value="All">🌐 ALL COUNTRIES</option>
-                  {uniqueCountries.map((c) => (
-                    <option key={c.country} value={c.country}>
-                      {c.flag} {c.country} ({c.count})
-                    </option>
-                  ))}
-                </Select>
+              {/* Source-by-Source Status */}
+              <VStack align="stretch" spacing={1.5}>
+                {Object.entries(sourceStates).map(([key, src]) => (
+                  <Flex
+                    key={key}
+                    justify="space-between"
+                    align="center"
+                    px={3}
+                    py={1.5}
+                    borderRadius="lg"
+                    bg={surfaceSub}
+                    border="1px solid"
+                    borderColor={borderCol}
+                  >
+                    <Text fontSize="xs" fontWeight="600" color={headingCol}>{src.label}</Text>
+                    <HStack spacing={2}>
+                      {src.count > 0 && (
+                        <Text fontSize="2xs" fontWeight="700" color={successCol}>
+                          {src.count} {key === 'tracker' ? 'pushed' : 'found'}
+                        </Text>
+                      )}
+                      <Badge
+                        fontSize="2xs"
+                        borderRadius="md"
+                        px={2}
+                        bg={
+                          src.status === 'Done' || src.status === 'Synced'
+                            ? (isDark ? 'rgba(46,230,166,0.18)' : '#ECFDF5')
+                            : src.status === 'Scanning' || src.status === 'Syncing'
+                              ? (isDark ? 'rgba(58,134,255,0.2)' : '#EFF6FF')
+                              : (isDark ? '#21093A' : '#FFFFFF')
+                        }
+                        color={
+                          src.status === 'Done' || src.status === 'Synced'
+                            ? successCol
+                            : src.status === 'Scanning' || src.status === 'Syncing'
+                              ? '#3A86FF'
+                              : subCol
+                        }
+                      >
+                        {src.status}
+                      </Badge>
+                    </HStack>
+                  </Flex>
+                ))}
+              </VStack>
+            </VStack>
+          </Flex>
+        </Box>
+      </Grid>
 
-                {/* Match % Filter Select */}
-                <Select
-                  size="xs"
-                  maxW="150px"
-                  value={matchFilter}
-                  onChange={(e) => setMatchFilter(e.target.value)}
-                  bg="white"
-                  borderColor="#10B981"
-                  color="#111827"
-                  title="Filter by Minimum Match %"
-                >
-                  {MATCH_PERCENT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      🎯 {opt.label}
-                    </option>
-                  ))}
-                </Select>
+      {/* Discovered Matches List (Auto-Pushed to Application Tracker) */}
+      <Box bg={cardBg} border="1px solid" borderColor={borderCol} borderRadius="xl" p={5} boxShadow="xs">
+        <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={3}>
+          <HStack spacing={2.5}>
+            <Heading size="sm" color={headingCol} fontWeight="700">
+              Radar Matches Found ({displayedJobs.length})
+            </Heading>
+            {mergedJobs.length > 0 && (
+              <Badge bg={isDark ? 'rgba(46,230,166,0.18)' : '#ECFDF5'} color={successCol} borderRadius="full" px={2.5} py={0.5} fontSize="2xs">
+                <HStack spacing={1}>
+                  <FiCheckCircle size={11} />
+                  <span>Pushed to Application Tracker</span>
+                </HStack>
+              </Badge>
+            )}
+          </HStack>
 
-                {/* Sort By Select */}
-                <Select
-                  size="xs"
-                  maxW="175px"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  bg="white"
-                  borderColor="#2563EB"
-                  color="#111827"
-                  title="Sort Deliverables"
-                >
-                  <option value="location_asc">Location (A → Z)</option>
-                  <option value="location_desc">Location (Z → A)</option>
-                  <option value="country_asc">Country (A → Z)</option>
-                  <option value="match_desc">Match % (High → Low)</option>
-                  <option value="company_asc">Company (A → Z)</option>
-                  <option value="title_asc">Role (A → Z)</option>
-                  <option value="date_desc">Newest</option>
-                </Select>
+          <HStack spacing={2} wrap="wrap">
+            <Select
+              size="xs"
+              w="140px"
+              value={countryFilter}
+              onChange={(e) => setCountryFilter(e.target.value)}
+              borderColor={borderCol}
+              bg={isDark ? '#2E1250' : '#FFFFFF'}
+            >
+              <option value="All">All Countries</option>
+              {uniqueCountries.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </Select>
 
-                <Button size="sm" className="arcade-btn-orange" onClick={() => onNavigateTab('pipeline')}>
-                  Pipeline Tracker
-                </Button>
-              </HStack>
-            </Flex>
+            <Select
+              size="xs"
+              w="130px"
+              value={matchFilter}
+              onChange={(e) => setMatchFilter(e.target.value)}
+              borderColor={borderCol}
+              bg={isDark ? '#2E1250' : '#FFFFFF'}
+            >
+              {MATCH_PERCENT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </Select>
 
-            <Box overflowX="auto" border="1px solid" borderColor="gray.200" borderRadius="sm">
-              <Table variant="simple" size="sm">
-                <Thead bg="gray.50">
-                  <Tr>
-                    <Th
-                      color="#374151"
-                      width="120px"
-                      borderColor="rgba(37, 99, 235, 0.08)"
-                      cursor="pointer"
-                      userSelect="none"
-                      _hover={{ color: '#111827' }}
-                      onClick={() => setSortBy(s => s === 'match_desc' ? 'date_desc' : 'match_desc')}
-                      title="Sort by Match %"
-                    >
-                      Match % {sortBy === 'match_desc' ? '▼' : '↕'}
-                    </Th>
-                    <Th
-                      color="#374151"
-                      borderColor="rgba(37, 99, 235, 0.08)"
-                      cursor="pointer"
-                      userSelect="none"
-                      _hover={{ color: '#111827' }}
-                      onClick={() => setSortBy(s => s === 'title_asc' ? 'date_desc' : 'title_asc')}
-                      title="Sort by Role Title"
-                    >
-                      OPPORTUNITY {sortBy === 'title_asc' ? '▲' : '↕'}
-                    </Th>
-                    <Th
-                      color="#374151"
-                      borderColor="rgba(37, 99, 235, 0.08)"
-                      cursor="pointer"
-                      userSelect="none"
-                      _hover={{ color: '#111827' }}
-                      onClick={() => setSortBy(s => s === 'company_asc' ? 'date_desc' : 'company_asc')}
-                      title="Sort by Company"
-                    >
-                      Company {sortBy === 'company_asc' ? '▲' : '↕'}
-                    </Th>
-                    <Th
-                      color="#374151"
-                      borderColor="rgba(37, 99, 235, 0.08)"
-                      cursor="pointer"
-                      userSelect="none"
-                      _hover={{ color: '#111827' }}
-                      onClick={() => setSortBy(s => s === 'location_asc' ? 'location_desc' : 'location_asc')}
-                      title="Click to sort by Location"
-                    >
-                      <HStack spacing={1}>
-                        <Text>LOCATION</Text>
-                        <Badge bg="#2563EB" color="#FFFFFF" fontSize="xs" px={1}>
-                          {sortBy === 'location_asc' ? 'LOC ▲' : sortBy === 'location_desc' ? 'LOC ▼' : sortBy === 'country_asc' ? 'CTRY ▲' : '↕'}
+            <Select
+              size="xs"
+              w="150px"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              borderColor={borderCol}
+              bg={isDark ? '#2E1250' : '#FFFFFF'}
+            >
+              <option value="date_desc">Newest Posted</option>
+              <option value="match_desc">Highest Match %</option>
+            </Select>
+          </HStack>
+        </Flex>
+
+        {displayedJobs.length === 0 ? (
+          <Flex direction="column" align="center" justify="center" py={10} textAlign="center" bg={surfaceSub} borderRadius="xl" border="1px dashed" borderColor={borderCol}>
+            <FiCompass size={28} color={isDark ? '#FFD60A' : '#2B0A3D'} />
+            <Text fontSize="sm" fontWeight="700" color={headingCol} mt={2}>
+              {radarRunning ? 'Radar is sweeping job sources...' : 'Ready to scan for matching roles'}
+            </Text>
+            <Text fontSize="xs" color={subCol} maxW="440px" mt={1}>
+              {radarRunning
+                ? 'Matching roles will appear here and automatically sync into your Application Tracker.'
+                : 'Fill in your job requirements above and click Start Job Radar to discover matching openings.'}
+            </Text>
+          </Flex>
+        ) : (
+          <Box overflowX="auto">
+            <Table size="sm" variant="simple">
+              <Thead>
+                <Tr>
+                  <Th color={subCol} borderColor={borderCol}>Match</Th>
+                  <Th color={subCol} borderColor={borderCol}>Role &amp; Company</Th>
+                  <Th color={subCol} borderColor={borderCol}>Location</Th>
+                  <Th color={subCol} borderColor={borderCol}>Source</Th>
+                  <Th color={subCol} borderColor={borderCol} textAlign="right">Actions</Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {displayedJobs.map((job, idx) => {
+                  const score = Number(job.match_score) || 82
+                  return (
+                    <Tr key={job.id || job.url || idx} _hover={{ bg: surfaceSub }}>
+                      <Td borderColor={borderCol}>
+                        <Badge
+                          borderRadius="full"
+                          px={2.5}
+                          py={0.5}
+                          fontSize="xs"
+                          fontWeight="700"
+                          bg={score >= 80 ? (isDark ? 'rgba(46,230,166,0.18)' : '#ECFDF5') : (isDark ? 'rgba(255,214,10,0.18)' : '#FFFBEB')}
+                          color={score >= 80 ? successCol : (isDark ? '#FFD60A' : '#B45309')}
+                        >
+                          {score}%
                         </Badge>
-                      </HStack>
-                    </Th>
-                    <Th color="#374151" borderColor="rgba(37, 99, 235, 0.08)">LATEX RESUME</Th>
-                    <Th color="#374151" textAlign="right" borderColor="rgba(37, 99, 235, 0.08)">ACTIONS</Th>
-                  </Tr>
-                </Thead>
-                <Tbody>
-                  {displayedDeliverables.map((job) => {
-                    const score = job.match_score || 75
-                    const countryName = detectCountry(job.location)
-                    const countryFlag = getCountryFlag(countryName)
-                    return (
-                      <Tr key={job.id || job.title} _hover={{ bg: 'rgba(37, 99, 235, 0.08)' }}>
-                        <Td borderColor="rgba(37, 99, 235, 0.08)">
-                          <Box w="90px">
-                            <Text fontSize="xs" color="#374151" mb={0.5}>{score}% Match</Text>
-                            <Box className="arcade-hp-bar" h="8px">
-                              <Box className="arcade-hp-fill" w={`${score}%`} />
-                            </Box>
-                          </Box>
-                        </Td>
-                        <Td borderColor="rgba(37, 99, 235, 0.08)">
-                          <Text fontWeight="700" color="gray.900">{job.title}</Text>
-                        </Td>
-                        <Td borderColor="rgba(37, 99, 235, 0.08)">
-                          <Text fontSize="xs" color="#374151">{job.company}</Text>
-                        </Td>
-                        <Td color="gray.700" fontSize="xs" borderColor="rgba(37, 99, 235, 0.08)">
-                          <VStack align="start" spacing={1}>
-                            <HStack spacing={1}>
-                              <Text fontSize="xs">{countryFlag}</Text>
-                              <Text isTruncated maxW="150px" title={job.location || 'Remote'}>
-                                {job.location || 'Bengaluru, India'}
-                              </Text>
-                            </HStack>
-                            <Badge fontSize="xs" bg="rgba(37, 99, 235, 0.08)" color="#2563EB">
-                              {countryName}
-                            </Badge>
-                          </VStack>
-                        </Td>
-                      <Td borderColor="rgba(37, 99, 235, 0.08)">
-                        {job.tailored_tex ? (
-                          <HStack spacing={1.5}>
-                            <Button
-                              size="xs"
-                              className="arcade-btn"
-                              leftIcon={<FiFileText />}
-                              onClick={() => onSelectJobForCv(job.id, job.tailored_tex)}
-                            >
-                              STUDIO
-                            </Button>
-                          </HStack>
-                        ) : (
-                          <Text fontSize="xs" color="#4B5563">STANDARD CV</Text>
-                        )}
                       </Td>
-                      <Td textAlign="right" borderColor="rgba(37, 99, 235, 0.08)">
+                      <Td borderColor={borderCol}>
+                        <Text fontSize="xs" fontWeight="700" color={headingCol}>{job.title}</Text>
+                        <Text fontSize="2xs" color={subCol}>
+                          {job.company} {job.posted_date ? `• ${job.posted_date}` : ''}
+                        </Text>
+                      </Td>
+                      <Td borderColor={borderCol}>
+                        <HStack spacing={1}>
+                          <FiMapPin size={11} color={subCol} />
+                          <Text fontSize="xs" color={subCol} noOfLines={1}>
+                            {getCountryFlag(job.location)} {job.location || 'India'}
+                          </Text>
+                        </HStack>
+                      </Td>
+                      <Td borderColor={borderCol}>
+                        <Badge fontSize="2xs" borderRadius="md" px={2} bg={surfaceSub} color={headingCol} border="1px solid" borderColor={borderCol}>
+                          {job.source || 'Career Site'}
+                        </Badge>
+                      </Td>
+                      <Td borderColor={borderCol} textAlign="right">
                         <HStack spacing={1.5} justify="flex-end">
-                          <Button
-                            size="xs"
-                            className="arcade-btn-orange"
-                            leftIcon={<FiMail />}
-                            onClick={() => onSelectJobForCoverLetter(job)}
-                          >
-                            LETTER
-                          </Button>
-                          {job.apply_url && (
+                          {onSelectJobForCv && job.id && (
+                            <Button size="xs" variant="outline" borderColor={borderCol} color={headingCol} leftIcon={<FiFileText size={11} />} onClick={() => onSelectJobForCv(job.id, job.pdf_filename)}>
+                              CV
+                            </Button>
+                          )}
+                          {onSelectJobForCoverLetter && (
+                            <Button size="xs" variant="outline" borderColor={borderCol} color={headingCol} leftIcon={<FiEdit3 size={11} />} onClick={() => onSelectJobForCoverLetter(job)}>
+                              Letter
+                            </Button>
+                          )}
+                          {onFindHrForCompany && job.company && (
+                            <Button size="xs" variant="outline" borderColor={borderCol} color={headingCol} leftIcon={<FiUsers size={11} />} onClick={() => onFindHrForCompany(job.company)}>
+                              HR
+                            </Button>
+                          )}
+                          {job.url && (
                             <Button
                               as="a"
-                              href={job.apply_url}
+                              href={job.url}
                               target="_blank"
+                              rel="noopener noreferrer"
                               size="xs"
-                              className="arcade-btn-yellow"
+                              bg={primaryBg}
+                              color={primaryText}
+                              _hover={{ opacity: 0.9 }}
+                              rightIcon={<FiExternalLink size={11} />}
                             >
-                              APPLY ↗
+                              Open
                             </Button>
                           )}
                         </HStack>
@@ -974,10 +854,8 @@ export default function AgentTab({ initialMode = 'agent', userProfile, onNavigat
               </Tbody>
             </Table>
           </Box>
-        </Box>
-      )}
-      </>
-      )}
+        )}
+      </Box>
     </Box>
   )
 }

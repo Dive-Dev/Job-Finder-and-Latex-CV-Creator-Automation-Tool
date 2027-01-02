@@ -104,7 +104,7 @@ export default function LoginModal({ isOpen, onClose, currentUser, onLoginSucces
                   </Badge>
                 </HStack>
                 <Text fontSize="xs" color="#4B5563">
-                  Switch avatar or authenticate to personalize your JobPulse arcade.
+                  Switch profile or authenticate to personalize your Karyanande AI workspace.
                 </Text>
               </Box>
             </HStack>

@@ -5,31 +5,51 @@
 @tailwind utilities;
 
 :root {
-  --palette-blue: #2563EB;
-  --palette-orange: #2563EB;
-  --palette-yellow: #F59E0B;
-  --palette-cream: #FFFFFF;
-  --arcade-bg-color: #FAFAFA;
+  --bg: #FFF4E0;
+  --surface: #FFFFFF;
+  --surface-sub: #FFF9EE;
+  --text: #2B0A3D;
+  --text-muted: #5B4A66;
+  --primary: #2B0A3D;
+  --on-primary: #FFF4E0;
+  --accent: #FF4D6D;
+  --info: #3A86FF;
+  --success: #2EE6A6;
+  --warning: #FFD60A;
+  --border: #E5D5C0;
+  --palette-blue: #3A86FF;
+  --palette-orange: #2B0A3D;
+  --palette-yellow: #FFD60A;
+  --palette-cream: #FFF4E0;
+  --arcade-bg-color: #FFF4E0;
   --arcade-card-bg: #FFFFFF;
-  --arcade-card-hover: #F9FAFB;
-  --arcade-text-main: #111827;
-  --arcade-text-muted: #6B7280;
-  --arcade-border-color: #E5E7EB;
-  --arcade-shadow-color: rgba(17, 24, 39, 0.04);
+  --arcade-card-hover: #FFF9EE;
+  --arcade-text-main: #2B0A3D;
+  --arcade-text-muted: #5B4A66;
+  --arcade-border-color: #E5D5C0;
+  --arcade-shadow-color: rgba(43, 10, 61, 0.06);
 }
 
-/* Dark Mode Theme */
+/* Dark Mode Theme — Karyanande AI Night Plum */
 body.chakra-ui-dark, [data-theme="dark"] {
-  --arcade-bg-color: #0B0F19;
-  --arcade-card-bg: #111827;
-  --arcade-card-hover: #1F2937;
-  --surface-sub: #1E293B;
-  --arcade-text-main: #F8FAFC;
-  --arcade-text-muted: #CBD5E1;
-  --arcade-border-color: #1F2937;
+  --bg: #140620;
+  --surface: #21093A;
+  --surface-raised: #2E1250;
+  --surface-sub: #2E1250;
+  --text: #FFF4E0;
+  --text-muted: #C9B8D9;
+  --primary: #FFD60A;
+  --on-primary: #2B0A3D;
+  --border: #3D1C5C;
+  --arcade-bg-color: #140620;
+  --arcade-card-bg: #21093A;
+  --arcade-card-hover: #2E1250;
+  --arcade-text-main: #FFF4E0;
+  --arcade-text-muted: #C9B8D9;
+  --arcade-border-color: #3D1C5C;
   --arcade-shadow-color: rgba(0, 0, 0, 0.45);
-  background-color: #0B0F19 !important;
-  color: #F8FAFC !important;
+  background-color: #140620 !important;
+  color: #FFF4E0 !important;
 }
 
 .chakra-ui-dark .arcade-card,
@@ -38,9 +58,9 @@ body.chakra-ui-dark, [data-theme="dark"] {
 [data-theme="dark"] .arcade-card,
 [data-theme="dark"] .retro-card,
 [data-theme="dark"] .chakra-card {
-  background-color: #111827 !important;
-  color: #F8FAFC !important;
-  border-color: #1F2937 !important;
+  background-color: #21093A !important;
+  color: #FFF4E0 !important;
+  border-color: #3D1C5C !important;
 }
 
 .chakra-ui-dark .arcade-card p,
@@ -65,9 +85,9 @@ body.chakra-ui-dark, [data-theme="dark"] {
 [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
 [data-theme="dark"] select,
 [data-theme="dark"] textarea {
-  background-color: #1E293B !important;
-  color: #F8FAFC !important;
-  border-color: #334155 !important;
+  background-color: #2E1250 !important;
+  color: #FFF4E0 !important;
+  border-color: #3D1C5C !important;
 }
 
 .chakra-ui-dark input:not([type="checkbox"]):not([type="radio"]):focus,
@@ -241,18 +261,18 @@ body.chakra-ui-dark, [data-theme="dark"] {
   color: #111827;
 }
 
-/* Light Mode Theme (White Background & Black Text) */
+/* Light Mode Theme (Karyanande AI Cream & Deep Plum) */
 body.chakra-ui-light, [data-theme="light"] {
-  --arcade-bg-color: #FFFFFF;
+  --arcade-bg-color: #FFF4E0;
   --arcade-card-bg: #FFFFFF;
-  --arcade-card-hover: #F9FAFB;
-  --surface-sub: #FAFAFA;
-  --arcade-text-main: #111827;
-  --arcade-text-muted: #6B7280;
-  --arcade-border-color: #E5E7EB;
-  --arcade-shadow-color: rgba(17, 24, 39, 0.04);
-  background-color: #FFFFFF !important;
-  color: #111827 !important;
+  --arcade-card-hover: #FFF9EE;
+  --surface-sub: #FFF9EE;
+  --arcade-text-main: #2B0A3D;
+  --arcade-text-muted: #5B4A66;
+  --arcade-border-color: #E5D5C0;
+  --arcade-shadow-color: rgba(43, 10, 61, 0.05);
+  background-color: #FFF4E0 !important;
+  color: #2B0A3D !important;
 }
 
 *, *::before, *::after {
@@ -532,6 +552,26 @@ table th {
 
 .spin {
   animation: spin 1s linear infinite;
+}
+
+@keyframes radar-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.radar-sweep {
+  transform-origin: 120px 120px;
+  animation: radar-sweep 2.4s linear infinite;
+}
+
+@keyframes radar-ping {
+  0% { transform: scale(0.85); opacity: 0.95; }
+  70% { transform: scale(1.65); opacity: 0; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+.radar-ping {
+  animation: radar-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 .arcade-neon-orange,

@@ -41,30 +41,40 @@ import {
 
 export const navWorkspaces = [
   {
-    group: 'Workspace',
+    group: 'Main Hub',
     items: [
-      { id: 'dashboard', label: 'Progress Dashboard', icon: FiBarChart2 },
-      { id: 'agent', label: 'Job Discovery', icon: FiCompass },
-      { id: 'browser', label: 'Auto Apply Pilot', icon: FiSend },
-      { id: 'pipeline', label: 'Pipeline Tracker', icon: FiLayers },
+      { id: 'dashboard', label: 'Dashboard', icon: FiBarChart2 },
     ]
   },
   {
-    group: 'Prep & Research',
+    group: 'Find Jobs',
     items: [
-      { id: 'latex', label: 'LaTeX CV Studio', icon: FiFileText },
+      { id: 'agent', label: 'Smart Job Finder', icon: FiCompass },
+      { id: 'companies', label: 'Company Explorer', icon: FiBriefcase },
+    ]
+  },
+  {
+    group: 'Apply & Track',
+    items: [
+      { id: 'browser', label: 'Auto-Apply Pilot', icon: FiSend },
+      { id: 'pipeline', label: 'Application Tracker', icon: FiLayers },
+      { id: 'contacts', label: 'Recruiter Contacts', icon: FiUsers },
+    ]
+  },
+  {
+    group: 'Resume & Prep',
+    items: [
+      { id: 'latex', label: 'Resume Builder', icon: FiFileText },
       { id: 'coverletter', label: 'Cover Letters', icon: FiEdit3 },
-      { id: 'prep', label: 'Interview Prep', icon: FiMessageSquare },
-      { id: 'ai', label: 'JD Analyzer', icon: FiTarget },
-      { id: 'companies', label: 'Company Portals', icon: FiBriefcase },
+      { id: 'ai', label: 'Job Match Scan', icon: FiTarget },
+      { id: 'prep', label: 'Interview Practice', icon: FiMessageSquare },
       { id: 'intel', label: 'Company Research', icon: FiSearch },
     ]
   },
   {
     group: 'Account',
     items: [
-      { id: 'profile', label: 'Candidate Profile', icon: FiUser },
-      { id: 'contacts', label: 'HR Contacts', icon: FiUsers },
+      { id: 'profile', label: 'My Profile', icon: FiUser },
       { id: 'settings', label: 'Settings', icon: FiSettings },
     ]
   }
@@ -83,18 +93,18 @@ export default function Sidebar({
   }
 
   // Color mode dynamic values
-  const sidebarBg = useColorModeValue('#FFFFFF', '#0B0F19')
-  const sidebarBorder = useColorModeValue('#E5E7EB', '#1F2937')
-  const activeNavBg = 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)'
-  const activeNavBorder = 'transparent'
-  const activeNavColor = '#FFFFFF'
-  const inactiveNavBg = useColorModeValue('rgba(37, 99, 235, 0.08)', 'rgba(16, 20, 38, 0.6)')
-  const inactiveNavColor = useColorModeValue('gray.700', '#CBD5E1')
-  const inactiveNavHoverBg = useColorModeValue('gray.50', '#111827')
-  const inactiveNavHoverColor = useColorModeValue('gray.900', '#F8FAFC')
-  const inactiveNavBorder = useColorModeValue('rgba(37, 99, 235, 0.08)', '#1F2937')
-  const groupTextColor = useColorModeValue('#2563EB', '#94A3B8')
-  const logoHeadingColor = useColorModeValue('#111827', '#F8FAFC')
+  const sidebarBg = useColorModeValue('#FFFFFF', '#21093A')
+  const sidebarBorder = useColorModeValue('#E5D5C0', '#3D1C5C')
+  const activeNavBg = useColorModeValue('#2B0A3D', '#FFD60A')
+  const activeNavBorder = useColorModeValue('#2B0A3D', '#FFD60A')
+  const activeNavColor = useColorModeValue('#FFF4E0', '#2B0A3D')
+  const inactiveNavBg = useColorModeValue('#FFF9EE', '#2E1250')
+  const inactiveNavColor = useColorModeValue('#2B0A3D', '#FFF4E0')
+  const inactiveNavHoverBg = useColorModeValue('#FFF4E0', '#2E1250')
+  const inactiveNavHoverColor = useColorModeValue('#2B0A3D', '#FFD60A')
+  const inactiveNavBorder = useColorModeValue('#E5D5C0', '#3D1C5C')
+  const groupTextColor = useColorModeValue('#5B4A66', '#C9B8D9')
+  const logoHeadingColor = useColorModeValue('#2B0A3D', '#FFF4E0')
 
   // Sidebar content markup shared between desktop sidebar & mobile drawer
   const renderNavContent = (collapsed = false) => (
@@ -208,30 +218,29 @@ export default function Sidebar({
           borderBottom="2px solid"
           borderColor={sidebarBorder}
         >
-          {!isCollapsed && (
-            <Flex align="center" gap={2.5} cursor="pointer" onClick={() => setActiveTab('agent')}>
-              <Flex
-                w="32px"
-                h="32px"
-                align="center"
-                justify="center"
-                borderRadius="lg"
-                bg="#2563EB"
-                color="white"
-                fontSize="sm"
-                fontWeight="700"
-              >
-                JP
-              </Flex>
+          {!isCollapsed ? (
+            <Flex align="center" gap={2.5} cursor="pointer" onClick={() => setActiveTab('dashboard')}>
+              <img
+                src="/images/karyanande_icon.svg"
+                alt="Karyanande AI"
+                style={{ width: '38px', height: '38px', flexShrink: 0, borderRadius: '8px' }}
+              />
               <Box>
-                <Heading size="xs" color={logoHeadingColor} fontWeight="700">
-                  JobPulse AI
+                <Heading size="xs" color={logoHeadingColor} fontWeight="700" letterSpacing="-0.02em">
+                  Karyanande AI
                 </Heading>
-                <Text fontSize="xs" color={groupTextColor}>
-                  Career Automation
+                <Text fontSize="10px" color={groupTextColor} noOfLines={1}>
+                  This time, the work is mine.
                 </Text>
               </Box>
             </Flex>
+          ) : (
+            <img
+              src="/images/karyanande_icon.svg"
+              alt="Karyanande AI"
+              style={{ width: '32px', height: '32px', flexShrink: 0, borderRadius: '8px', cursor: 'pointer' }}
+              onClick={() => setActiveTab('dashboard')}
+            />
           )}
 
           {/* Desktop Collapse Toggle Button */}
@@ -257,9 +266,9 @@ export default function Sidebar({
             <Box
               p={3.5}
               borderRadius="xl"
-              bg={useColorModeValue('linear-gradient(135deg, #EEF2FF 0%, #F5F3FF 100%)', 'linear-gradient(135deg, #1E1B4B 0%, #312E81 100%)')}
+              bg={useColorModeValue('linear-gradient(135deg, #FFF4E0 0%, #FFFFFF 100%)', 'linear-gradient(135deg, #21093A 0%, #2E1250 100%)')}
               border="1px solid"
-              borderColor={useColorModeValue('#E0E7FF', '#4338CA')}
+              borderColor={useColorModeValue('#E5D5C0', '#3D1C5C')}
               textAlign="center"
             >
               <Text fontSize="xs" fontWeight="700" color={logoHeadingColor} mb={2}>
@@ -268,10 +277,11 @@ export default function Sidebar({
               <Button
                 size="xs"
                 w="full"
-                bg="#4F46E5"
-                color="#FFFFFF"
-                _hover={{ bg: '#4338CA' }}
+                bg={useColorModeValue('#2B0A3D', '#FFD60A')}
+                color={useColorModeValue('#FFF4E0', '#2B0A3D')}
+                _hover={{ opacity: 0.9 }}
                 borderRadius="lg"
+                fontWeight="700"
                 onClick={() => setActiveTab('agent')}
               >
                 Let&apos;s Go &rarr;
@@ -279,7 +289,7 @@ export default function Sidebar({
             </Box>
           ) : (
             <Flex justify="center">
-              <Box w="8px" h="8px" borderRadius="full" bg="#4F46E5" />
+              <Box w="8px" h="8px" borderRadius="full" bg={useColorModeValue('#2B0A3D', '#FFD60A')} />
             </Flex>
           )}
         </Box>
@@ -292,22 +302,14 @@ export default function Sidebar({
           <DrawerCloseButton color="#4B5563" />
           <DrawerHeader pt={6} pb={3} borderBottom="1px solid" borderColor="#E5E7EB">
             <HStack spacing={2.5}>
-              <Flex
-                w="32px"
-                h="32px"
-                align="center"
-                justify="center"
-                borderRadius="lg"
-                bg="#2563EB"
-                color="white"
-                fontSize="sm"
-                fontWeight="700"
-              >
-                JP
-              </Flex>
+              <img
+                src="/images/karyanande_icon.svg"
+                alt="Karyanande AI"
+                style={{ width: '38px', height: '38px', flexShrink: 0, borderRadius: '8px' }}
+              />
               <Box>
-                <Heading size="xs" color="#111827" fontWeight="700">JobPulse AI</Heading>
-                <Text fontSize="xs" color="#4B5563">Career Automation</Text>
+                <Heading size="xs" color="#2B0A3D" fontWeight="700">Karyanande AI</Heading>
+                <Text fontSize="xs" color="#5B4A66">This time, the work is mine.</Text>
               </Box>
             </HStack>
           </DrawerHeader>

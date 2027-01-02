@@ -50,7 +50,7 @@ export default function SettingsTab() {
         setSmtpHost(cfg.config.host || 'smtp.gmail.com')
         setSmtpPort(String(cfg.config.port || 587))
         setSmtpUser(cfg.config.user || '')
-        setSmtpFromName(cfg.config.from_name || 'JobPulse Candidate')
+        setSmtpFromName(cfg.config.from_name || 'Karyanande AI Candidate')
       }
     } catch (e) {
       console.warn(e)

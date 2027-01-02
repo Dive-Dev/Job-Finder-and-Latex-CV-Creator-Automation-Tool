@@ -17,7 +17,6 @@ import TopBar from './components/TopBar'
 import DashboardTab from './components/DashboardTab'
 import AgentTab from './components/AgentTab'
 import BrowserAgentTab from './components/BrowserAgentTab'
-import DiscoveryTab from './components/DiscoveryTab'
 import CompanySitesTab from './components/CompanySitesTab'
 import PipelineTab from './components/PipelineTab'
 import LatexStudioTab from './components/LatexStudioTab'
@@ -244,8 +243,8 @@ export default function App() {
           {loading ? (
             <Flex justify="center" align="center" minH="50vh" direction="column" gap={4}>
               <Spinner size="xl" color="brand.500" thickness="3px" speed="0.8s" />
-              <Text color="#4B5563" fontSize="sm">
-                Initializing JobPulse AI Studio...
+              <Text color="#5B4A66" fontSize="sm">
+                Initializing Karyanande AI Studio...
               </Text>
             </Flex>
           ) : (
@@ -384,15 +383,15 @@ export default function App() {
           gap={3}
         >
           <HStack spacing={2}>
-            <Box w="7px" h="7px" borderRadius="full" bg="green.500" />
-            <Text fontSize="xs" color="var(--arcade-text-main, #111827)" fontWeight="500">
-              JobPulse AI &bull; Local-First Career Automation
+            <Box w="7px" h="7px" borderRadius="full" bg="#2EE6A6" />
+            <Text fontSize="xs" color="var(--arcade-text-main, #2B0A3D)" fontWeight="600">
+              Karyanande AI &bull; इस बार काम मेरा · ಈ ಸಲ ಕೆಲಸ ನಂದೆ
             </Text>
           </HStack>
 
           <HStack spacing={3}>
-            <Text fontSize="xs" color="var(--arcade-text-muted, #4B5563)">
-              Ollama Primary &bull; Human-Approved Submissions
+            <Text fontSize="xs" color="var(--arcade-text-muted, #5B4A66)">
+              This time, the work is mine. &bull; Human-Approved Submissions
             </Text>
           </HStack>
         </Flex>

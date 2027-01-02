@@ -38,19 +38,19 @@ import { api } from '../api'
 import { lofiEngine } from '../utils/lofiPlayer'
 
 const TAB_META = {
-  dashboard: { title: 'Progress Dashboard', icon: FiBarChart2 },
-  agent: { title: 'Job Discovery', icon: FiCompass },
-  browser: { title: 'Auto Apply Pilot', icon: FiSend },
-  pipeline: { title: 'Pipeline Tracker', icon: FiLayers },
-  discovery: { title: 'Job Discovery', icon: FiCompass },
-  companies: { title: 'Company Portals', icon: FiBriefcase },
+  dashboard: { title: 'Dashboard', icon: FiBarChart2 },
+  agent: { title: 'Smart Job Finder', icon: FiCompass },
+  browser: { title: 'Auto-Apply Pilot', icon: FiSend },
+  pipeline: { title: 'Application Tracker', icon: FiLayers },
+  discovery: { title: 'Smart Job Finder', icon: FiCompass },
+  companies: { title: 'Company Explorer', icon: FiBriefcase },
   intel: { title: 'Company Research', icon: FiSearch },
-  latex: { title: 'LaTeX CV Studio', icon: FiFileText },
+  latex: { title: 'Resume Builder', icon: FiFileText },
   coverletter: { title: 'Cover Letters', icon: FiEdit3 },
-  prep: { title: 'Interview Prep', icon: FiMessageSquare },
-  contacts: { title: 'HR Contacts', icon: FiUsers },
-  ai: { title: 'JD Analyzer', icon: FiTarget },
-  profile: { title: 'Candidate Profile', icon: FiUser },
+  prep: { title: 'Interview Practice', icon: FiMessageSquare },
+  contacts: { title: 'Recruiter Contacts', icon: FiUsers },
+  ai: { title: 'Job Match Scan', icon: FiTarget },
+  profile: { title: 'My Profile', icon: FiUser },
   settings: { title: 'Settings', icon: FiSettings },
 }
 
@@ -67,34 +67,45 @@ export default function TopBar({
 
   const [syncing, setSyncing] = useState(false)
   const [lofiPlaying, setLofiPlaying] = useState(lofiEngine.isPlaying)
-  const [llmOnline, setLlmOnline] = useState(null)
 
   React.useEffect(() => {
     let mounted = true
     api.getHealth()
       .then((res) => {
-        if (mounted) setLlmOnline(res?.local_llm?.status === 'online')
+        if (!mounted) return
+        if (res?.local_llm?.status !== 'online') {
+          toast({
+            id: 'ollama-offline-error',
+            title: 'Ollama Not Found / Offline',
+            description: 'Local AI engine (Ollama) is not running. Start Ollama to enable AI resume tailoring and evaluation.',
+            status: 'error',
+            duration: 6000,
+            isClosable: true,
+          })
+        }
       })
       .catch(() => {
-        if (mounted) setLlmOnline(false)
+        if (!mounted) return
+        toast({
+          id: 'ollama-offline-error',
+          title: 'Ollama Not Found / Offline',
+          description: 'Could not reach backend health check for Ollama.',
+          status: 'error',
+          duration: 6000,
+          isClosable: true,
+        })
       })
     return () => { mounted = false }
   }, [])
 
-  const meta = TAB_META[activeTab] || { title: 'JobPulse Studio', icon: FiCpu }
+  const meta = TAB_META[activeTab] || { title: 'Karyanande AI', icon: FiCpu }
   const ActiveIcon = meta.icon
 
-  // Color mode dynamic values
+  // Color mode dynamic tokens
   const headerBg = useColorModeValue('#FFFFFF', '#0B0F19')
   const headerText = useColorModeValue('#111827', '#F8FAFC')
   const headerBorder = useColorModeValue('#E5E7EB', '#1F2937')
   const stageBoxBg = useColorModeValue('rgba(37, 99, 235, 0.08)', 'rgba(37, 99, 235, 0.16)')
-  const cpuBg = useColorModeValue('#F4F6FC', '#111827')
-  const cpuBorder = useColorModeValue('#E5E7EB', '#1F2937')
-  const cpuText = useColorModeValue('#111827', '#F8FAFC')
-  const popOutColor = useColorModeValue('#2563EB', '#60A5FA')
-  const popOutBorder = useColorModeValue('#2563EB', '#2563EB')
-  const popOutBg = useColorModeValue('rgba(37, 99, 235, 0.08)', 'rgba(37, 99, 235, 0.16)')
   const syncBg = useColorModeValue('#FFFFFF', '#111827')
   const syncColor = useColorModeValue('#111827', '#F8FAFC')
   const syncBorder = useColorModeValue('#E5E7EB', '#374151')
@@ -221,23 +232,6 @@ export default function TopBar({
             {isDark ? 'Light' : 'Dark'}
           </Button>
 
-          {/* Local LLM Status */}
-          <HStack
-            spacing={2}
-            display={{ base: 'none', xl: 'flex' }}
-            px={3}
-            py={1.5}
-            bg={cpuBg}
-            borderRadius="lg"
-            border="1px solid"
-            borderColor={cpuBorder}
-          >
-            <Box w="8px" h="8px" borderRadius="full" bg={llmOnline ? 'green.500' : 'gray.400'} />
-            <Text fontSize="xs" color={cpuText} fontWeight="500">
-              {llmOnline === null ? 'Checking AI...' : llmOnline ? 'Ollama Online' : 'Heuristic Mode (Ollama Offline)'}
-            </Text>
-          </HStack>
-
           {/* User Profile */}
           <Button
             size="sm"
@@ -257,8 +251,8 @@ export default function TopBar({
               w="22px"
               h="22px"
               borderRadius="full"
-              bg="#4F46E5"
-              color="#FFFFFF"
+              bg={useColorModeValue('#2B0A3D', '#FFD60A')}
+              color={useColorModeValue('#FFF4E0', '#2B0A3D')}
               align="center"
               justify="center"
               fontSize="10px"
@@ -310,9 +304,10 @@ export default function TopBar({
           {/* Primary Action Button: Add Job */}
           <Button
             size="sm"
-            bg="#2563EB"
-            color="white"
-            _hover={{ bg: '#1D4ED8' }}
+            bg={useColorModeValue('#2B0A3D', '#FFD60A')}
+            color={useColorModeValue('#FFF4E0', '#2B0A3D')}
+            _hover={{ opacity: 0.9 }}
+            fontWeight="700"
             leftIcon={<FiPlus size={15} />}
             onClick={onOpenAddJob}
             fontSize="xs"

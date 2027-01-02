@@ -1,5 +1,5 @@
 /**
- * Country & Location Utilities for JobPulse AI
+ * Country & Location Utilities for Karyanande AI
  * Intelligent country detection, normalization, filtering, and sorting.
  */
 
