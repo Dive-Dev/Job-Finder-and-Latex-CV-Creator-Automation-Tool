@@ -606,7 +606,7 @@ export default function PipelineTab({
                             </VStack>
                           </Td>
 
-                          {/* Title & Type */}
+                          {/* Title, Type, ID & Resume */}
                           <Td py={3}>
                             <VStack align="start" spacing={0.5}>
                               <Text fontWeight="600" color="gray.900" fontSize="xs">
@@ -615,6 +615,16 @@ export default function PipelineTab({
                               <Text fontSize="xs" color="#4B5563">
                                 {j.role_type || 'Full-time'}
                               </Text>
+                              <HStack spacing={1.5} wrap="wrap" pt={0.5}>
+                                <Badge fontSize="2xs" fontFamily="mono" bg="gray.100" color="gray.700" px={1.5} py={0.5} borderRadius="sm">
+                                  ID: {j.id}
+                                </Badge>
+                                {(j.pdf_filename || j.resume_pdf) && (
+                                  <Badge fontSize="2xs" fontFamily="mono" bg="purple.50" color="purple.700" px={1.5} py={0.5} borderRadius="sm" maxW="210px" isTruncated title={j.pdf_filename || j.resume_pdf}>
+                                    {j.pdf_filename || j.resume_pdf}
+                                  </Badge>
+                                )}
+                              </HStack>
                             </VStack>
                           </Td>
 

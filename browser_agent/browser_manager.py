@@ -69,6 +69,7 @@ class BrowserManager:
                 "--start-maximized",
             ]
             if os.path.isdir(ext_dir):
+                cmd.append("--disable-features=DisableLoadExtensionCommandLineSwitch")
                 cmd.append(f"--load-extension={ext_dir}")
             cmd.append(f"http://127.0.0.1:{port}/#/browser")
             popen_kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
